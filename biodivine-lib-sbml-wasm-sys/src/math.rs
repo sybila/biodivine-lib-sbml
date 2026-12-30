@@ -440,7 +440,8 @@ fn set(object: &js_sys::Object, key: &str, value: &JsValue) {
 }
 
 /// The constant names of the closed constant set, as the document spells them. Exposed so a
-/// consumer can label a constant node without repeating the list.
+/// consumer can label a constant node without repeating the list; the same list is the
+/// `mathConstants` property of [`sbmlManifest()`](crate::generated::manifest::sbml_manifest).
 #[wasm_bindgen(js_name = mathConstantNames)]
 pub fn math_constant_names() -> Vec<String> {
     MathConstant::ALL
@@ -449,7 +450,9 @@ pub fn math_constant_names() -> Vec<String> {
         .collect()
 }
 
-/// The operator names of the closed operator set, as the document spells them.
+/// The operator names of the closed operator set, as the document spells them; the same list
+/// is the `mathOperators` property of
+/// [`sbmlManifest()`](crate::generated::manifest::sbml_manifest).
 #[wasm_bindgen(js_name = mathOperatorNames)]
 pub fn math_operator_names() -> Vec<String> {
     MathOperator::ALL

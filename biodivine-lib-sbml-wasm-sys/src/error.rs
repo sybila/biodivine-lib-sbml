@@ -27,12 +27,55 @@
 //! Every method of the layer returns `Result<T, ValueFailure>`, and `wasm-bindgen` throws the
 //! `Err` at the boundary: [`impl From<ValueFailure> for JsValue`] builds the thrown value, so the
 //! same failure is a structured `Result` in Rust (which the tests assert) and a thrown error with
-//! marker fields in JavaScript. `wasm-bindgen` cannot construct a custom JavaScript error
-//! subclass from Rust without evaluating script (which the workbench's Content Security Policy
-//! forbids), so the thrown value is an `Error` instance carrying the marker fields: consumers
-//! recognise it by `err.name === "SbmlValueError"`, not by `instanceof`.
+//! marker fields in JavaScript. The thrown values are real subclasses of `Error` —
+//! `SbmlValueError` and `SbmlFreedError`, defined by the static `inline_js` snippet below and
+//! re-exported from the generated package — so a consumer can test `err instanceof
+//! SbmlValueError` (and `err instanceof Error`); the `name` marker and the extra fields are
+//! still set, so the old `err.name === "SbmlValueError"` recognition keeps working. The
+//! snippet is static JavaScript emitted by `wasm-bindgen` itself: nothing is evaluated at
+//! run time, which the workbench's Content Security Policy forbids.
 
 use wasm_bindgen::prelude::*;
+
+/// The JavaScript error subclasses the boundary throws.
+///
+/// The classes are defined once, by the static `inline_js` snippet, and `reexport`ed so the
+/// generated package exports them under the same names: a consumer imports `SbmlValueError`
+/// from the package and `instanceof` against it tests the very class [`into_error`]
+/// constructs. The constructors only take the message; the marker fields (`attribute`, `raw`,
+/// `errors`, `rename`, `class`) are set by [`into_error`](ValueFailure::into_error) after
+/// construction, so the snippet carries no knowledge of the failure shapes.
+#[wasm_bindgen(inline_js = r#"
+export class SbmlValueError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "SbmlValueError";
+    }
+}
+export class SbmlFreedError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "SbmlFreedError";
+    }
+}
+"#)]
+extern "C" {
+    /// The `SbmlValueError` class of the snippet (re-exported from the generated package).
+    #[wasm_bindgen(reexport)]
+    pub type SbmlValueError;
+
+    /// Builds a `SbmlValueError` from its message.
+    #[wasm_bindgen(constructor)]
+    pub fn new(message: &str) -> SbmlValueError;
+
+    /// The `SbmlFreedError` class of the snippet (re-exported from the generated package).
+    #[wasm_bindgen(reexport)]
+    pub type SbmlFreedError;
+
+    /// Builds a `SbmlFreedError` from its message.
+    #[wasm_bindgen(constructor)]
+    pub fn new(message: &str) -> SbmlFreedError;
+}
 
 /// The `name` the thrown value of a malformed attribute carries.
 pub const VALUE_ERROR_NAME: &str = "SbmlValueError";
@@ -200,9 +243,10 @@ impl ValueFailure {
         self
     }
 
-    /// The JavaScript value the boundary throws: an `Error` instance whose `name` is
-    /// `SbmlValueError` (carrying `attribute` and `raw`, `errors` for a refused parse, and
-    /// `rename` for a refused rename) or `SbmlFreedError` (carrying `class`).
+    /// The JavaScript value the boundary throws: a `SbmlValueError` instance (carrying
+    /// `attribute` and `raw`, `errors` for a refused parse, and `rename` for a refused
+    /// rename) or a `SbmlFreedError` instance (carrying `class`) — real `Error` subclasses,
+    /// so `instanceof` works as well as the `name` marker.
     pub fn into_error(self) -> JsValue {
         let message = match (&self.freed_class, &self.syntax_errors, &self.rename) {
             (Some(_), _, _) | (None, Some(_), _) | (None, None, Some(_)) => self.message.clone(),
@@ -212,8 +256,12 @@ impl ValueFailure {
                 self.attribute, self.message
             ),
         };
-        let error = js_sys::Error::new(&message);
-        let value: JsValue = error.into();
+        // A real subclass instance (the `inline_js` snippet above), not a plain `Error` with
+        // only a `name` marker: `instanceof` works against the re-exported class.
+        let value: JsValue = match &self.freed_class {
+            Some(_) => SbmlFreedError::new(&message).into(),
+            None => SbmlValueError::new(&message).into(),
+        };
         match &self.freed_class {
             Some(class) => {
                 set_field(&value, "name", &JsValue::from_str(FREED_ERROR_NAME));
@@ -303,5 +351,22 @@ mod tests {
         let value = ValueFailure::freed("Species").into_error();
         assert_eq!(field(&value, "name"), Some(FREED_ERROR_NAME.to_string()));
         assert_eq!(field(&value, "class"), Some("Species".to_string()));
+    }
+
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn the_thrown_values_are_instances_of_the_exported_classes() {
+        // `instanceof` against the re-exported classes, not only the `name` marker: the
+        // value failure is a `SbmlValueError` (and an `Error`), never a `SbmlFreedError`,
+        // and the freed failure is the other way round.
+        let value = ValueFailure::new("initialAmount", Some("1 bad".to_string()), "not a number")
+            .into_error();
+        assert!(value.dyn_ref::<SbmlValueError>().is_some());
+        assert!(value.dyn_ref::<js_sys::Error>().is_some());
+        assert!(value.dyn_ref::<SbmlFreedError>().is_none());
+
+        let value = ValueFailure::freed("Species").into_error();
+        assert!(value.dyn_ref::<SbmlFreedError>().is_some());
+        assert!(value.dyn_ref::<js_sys::Error>().is_some());
+        assert!(value.dyn_ref::<SbmlValueError>().is_none());
     }
 }

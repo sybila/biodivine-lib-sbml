@@ -20,7 +20,10 @@
 //! member comes from, the children and the lists. The per-member package is what lets
 //! the workbench show package attributes **only when the document declares that
 //! package** — the py-sys manifest merges every package's attributes into one class,
-//! this one keeps the origin.
+//! this one keeps the origin. The result also carries the closed MathML operator and
+//! constant sets as the named properties `mathOperators` and `mathConstants` (the
+//! same lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports
+//! return), so a consumer reads them from the manifest alone.
 //!
 //! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]
 //! declarations, the member package from the `NS_*` constant the accessor body writes,
@@ -39,6 +42,7 @@
 //! source, and a table change moves the manifest without a regeneration. The schema is
 //! stated in this crate's `BINDINGS.md`.
 
+use biodivine_lib_sbml::math::{MathConstant, MathOperator};
 use wasm_bindgen::prelude::*;
 
 /// How an attribute value crosses the boundary, as the manifest spells it.
@@ -95,7 +99,12 @@ pub struct ManifestChild {
 pub struct ManifestList {
     /// The document spelling of the list element (`listOfReactants`).
     pub name: &'static str,
-    /// The JavaScript name the workbench addresses the list by (`reactants`).
+    /// The accessor stem of the list (`reactants`): the binding methods are
+    /// `get{Camel(js)}List()` and friends, so `qualSpecies` gives
+    /// `getQualSpeciesList`. It is the stem of the list accessor, not a name
+    /// derived from the XML: `listOfQualitativeSpecies` has the stem
+    /// `qualSpecies`, not `qualitativeSpecies` (the `listOf` prefix drops,
+    /// and the accessor's own short name is what remains).
     pub js: &'static str,
     /// The class of the items (`SpeciesReference`).
     pub item_class: &'static str,
@@ -12424,7 +12433,14 @@ fn ref_target_class(tag: &str, package: &str) -> String {
 /// declares that package. A reference attribute carries `refKind`, and the
 /// `SId`-typed reference attributes carry the `SIdRef` type and (when the
 /// table states concrete targets) `refTargets` with `refTargetPackage`; the
-/// lookup is the library's reference table at run time (task A4).
+/// lookup is the library's reference table at run time (task A4). The array
+/// also carries two named properties, `mathOperators` and `mathConstants`:
+/// the closed MathML operator and constant sets, as the document spells
+/// them (the same lists the standalone `mathOperatorNames()` /
+/// `mathConstantNames()` exports return). The array shape is unchanged —
+/// `length`, iteration and indexing see the class objects only — the
+/// named properties ride alongside them, so existing consumers need no
+/// change and new ones read the sets from the manifest alone.
 #[wasm_bindgen(js_name = sbmlManifest)]
 pub fn sbml_manifest() -> js_sys::Array {
     let array = js_sys::Array::new();
@@ -12563,5 +12579,18 @@ pub fn sbml_manifest() -> js_sys::Array {
         set(&class, "lists", &lists.into());
         array.push(&class.into());
     }
+    // The closed MathML sets, as named properties of the array (see the doc
+    // above): read from the library's own tables, like everything else here.
+    let array_value: JsValue = array.clone().into();
+    let operators = js_sys::Array::new();
+    for operator in MathOperator::ALL {
+        operators.push(&JsValue::from_str(operator.name()));
+    }
+    js_sys::Reflect::set(&array_value, &"mathOperators".into(), &operators.into()).ok();
+    let constants = js_sys::Array::new();
+    for constant in MathConstant::ALL {
+        constants.push(&JsValue::from_str(constant.name()));
+    }
+    js_sys::Reflect::set(&array_value, &"mathConstants".into(), &constants.into()).ok();
     array
 }

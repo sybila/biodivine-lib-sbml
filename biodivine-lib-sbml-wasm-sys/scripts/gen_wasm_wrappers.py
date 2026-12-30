@@ -1942,7 +1942,10 @@ class WasmGenerator:
             "//! member comes from, the children and the lists. The per-member package is what lets",
             "//! the workbench show package attributes **only when the document declares that",
             "//! package** — the py-sys manifest merges every package's attributes into one class,",
-            "//! this one keeps the origin.",
+            "//! this one keeps the origin. The result also carries the closed MathML operator and",
+            "//! constant sets as the named properties `mathOperators` and `mathConstants` (the",
+            "//! same lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports",
+            "//! return), so a consumer reads them from the manifest alone.",
             "//!",
             "//! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]",
             "//! declarations, the member package from the `NS_*` constant the accessor body writes,",
@@ -1962,6 +1965,7 @@ class WasmGenerator:
             "//! stated in this crate's `BINDINGS.md`.",
         ]
         lines.append("")
+        lines.append("use biodivine_lib_sbml::math::{MathConstant, MathOperator};")
         lines.append("use wasm_bindgen::prelude::*;")
         lines.append("")
         lines.append("/// How an attribute value crosses the boundary, as the manifest spells it.")
@@ -2018,7 +2022,12 @@ class WasmGenerator:
         lines.append("pub struct ManifestList {")
         lines.append("    /// The document spelling of the list element (`listOfReactants`).")
         lines.append("    pub name: &'static str,")
-        lines.append("    /// The JavaScript name the workbench addresses the list by (`reactants`).")
+        lines.append("    /// The accessor stem of the list (`reactants`): the binding methods are")
+        lines.append("    /// `get{Camel(js)}List()` and friends, so `qualSpecies` gives")
+        lines.append("    /// `getQualSpeciesList`. It is the stem of the list accessor, not a name")
+        lines.append("    /// derived from the XML: `listOfQualitativeSpecies` has the stem")
+        lines.append("    /// `qualSpecies`, not `qualitativeSpecies` (the `listOf` prefix drops,")
+        lines.append("    /// and the accessor's own short name is what remains).")
         lines.append("    pub js: &'static str,")
         lines.append("    /// The class of the items (`SpeciesReference`).")
         lines.append("    pub item_class: &'static str,")
@@ -2121,7 +2130,14 @@ class WasmGenerator:
         lines.append("/// declares that package. A reference attribute carries `refKind`, and the")
         lines.append("/// `SId`-typed reference attributes carry the `SIdRef` type and (when the")
         lines.append("/// table states concrete targets) `refTargets` with `refTargetPackage`; the")
-        lines.append("/// lookup is the library's reference table at run time (task A4).")
+        lines.append("/// lookup is the library's reference table at run time (task A4). The array")
+        lines.append("/// also carries two named properties, `mathOperators` and `mathConstants`:")
+        lines.append("/// the closed MathML operator and constant sets, as the document spells")
+        lines.append("/// them (the same lists the standalone `mathOperatorNames()` /")
+        lines.append("/// `mathConstantNames()` exports return). The array shape is unchanged —")
+        lines.append("/// `length`, iteration and indexing see the class objects only — the")
+        lines.append("/// named properties ride alongside them, so existing consumers need no")
+        lines.append("/// change and new ones read the sets from the manifest alone.")
         lines.append("#[wasm_bindgen(js_name = sbmlManifest)]")
         lines.append("pub fn sbml_manifest() -> js_sys::Array {")
         lines.append("    let array = js_sys::Array::new();")
@@ -2263,6 +2279,23 @@ class WasmGenerator:
         lines.append("        set(&class, \"lists\", &lists.into());")
         lines.append("        array.push(&class.into());")
         lines.append("    }")
+        lines.append("    // The closed MathML sets, as named properties of the array (see the doc")
+        lines.append("    // above): read from the library's own tables, like everything else here.")
+        lines.append("    let array_value: JsValue = array.clone().into();")
+        lines.append("    let operators = js_sys::Array::new();")
+        lines.append("    for operator in MathOperator::ALL {")
+        lines.append("        operators.push(&JsValue::from_str(operator.name()));")
+        lines.append("    }")
+        lines.append(
+            "    js_sys::Reflect::set(&array_value, &\"mathOperators\".into(), &operators.into()).ok();"
+        )
+        lines.append("    let constants = js_sys::Array::new();")
+        lines.append("    for constant in MathConstant::ALL {")
+        lines.append("        constants.push(&JsValue::from_str(constant.name()));")
+        lines.append("    }")
+        lines.append(
+            "    js_sys::Reflect::set(&array_value, &\"mathConstants\".into(), &constants.into()).ok();"
+        )
         lines.append("    array")
         lines.append("}")
         return "\n".join(lines)
@@ -2503,10 +2536,12 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "   v)`, `remove(i)`, `push(v)`, `pop()` and `items()`. JS property syntax is not",
         "   expressible through `wasm-bindgen`, so getter and setter are method pairs.",
         "3. **No panics cross the boundary.** The `_checked` semantics are exposed under the plain",
-        "   names. A malformed value makes the getter throw an `Error` whose `name` is",
-        "   `SbmlValueError`, carrying `attribute` (the attribute name) and `raw` (the unparsed",
-        "   text). `XmlElement.attribute(name)` returns the unparsed string, so the UI can show",
-        "   and repair broken values.",
+        "   names. A malformed value makes the getter throw a `SbmlValueError` — a real `Error`",
+        "   subclass defined by a static `inline_js` snippet and re-exported from the package, so",
+        "   `instanceof SbmlValueError` works as well as the `name` marker — carrying `attribute`",
+        "   (the attribute name) and `raw` (the unparsed text). `XmlElement.attribute(name)`",
+        "   returns the unparsed string, so the UI can show and repair broken values; a use after",
+        "   `free()` throws the sibling subclass `SbmlFreedError`.",
         "4. **Enumerations as strings**, exactly as the document spells them; the manifest lists",
         "   the allowed values of every enumeration, read from the library's own `Display`",
         "   implementations and `strum` attributes (task A2).",
@@ -2517,7 +2552,8 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "   the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`",
         "   does not trap: `wasm-bindgen` throws an `Error` (\"Attempt to use a moved value\"). The Rust",
         "   side keeps an inherent `free()` that empties the handle, after which every method fails with",
-        "   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.",
+        "   an `SbmlFreedError` (the `Error` subclass of rule 3, carrying `class`); it is not exported,",
+        "   because a second `free` would shadow the releasing one.",
         "",
         "## The hand-written special classes",
         "",
@@ -2527,6 +2563,14 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "tree (`src/math.rs`) and the references bridge of `SbmlDocument`",
         "(`src/references.rs`, task A4). The list classes are generated from one macro",
         "(`src/list.rs`).",
+        "",
+        "`SbmlDocument.level()` / `version()` throw when the attribute is missing or malformed;",
+        "`levelChecked()` / `versionChecked()` are their nullable forms (the Rust `get_checked()`",
+        "reading: `null` when missing, a throw when present but not a number), and",
+        "`activatePackage(name)` declares one of the typed packages by its identifier (`qual`,",
+        "`fbc`, ...) through the library's `activate_package`. `XmlElement.attributeByLocalName`",
+        "reads an attribute by local name alone (the Rust `get_attribute`), so `qual:id` and",
+        "`rdf:about` need no namespace URI.",
         "",
         "## The infix bridge (task A3)",
         "",
@@ -2663,8 +2707,10 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "",
         "## The manifest and the dispatch table (task A2)",
         "",
-        "`sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per",
-        "generated class, in the schema of workbench spec section 5.5:",
+        "`sbmlManifest()` (generated `src/generated/manifest.rs`) returns an array with one",
+        "object per generated class, in the schema of workbench spec section 5.5, carrying the",
+        "closed MathML sets as named properties `mathOperators` and `mathConstants` (the same",
+        "lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports return):",
         "",
         "```jsonc",
         "{",
@@ -2743,9 +2789,15 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "* **Math fields are not manifest members.** The `math`/`math_node` accessors return the",
         "  `MathNode` tree, which the workbench fetches through its `math(handle, field)` protocol",
         "  request; the manifest describes the attributes, children and lists only.",
-        "* **List `js` names** drop the `listOf` prefix (`listOfReactants` is `reactants`); the",
-        "  binding methods of a list member are `get{Camel(name)}List()` and friends, with the",
-        "  full accessor name.",
+        "* **List `js` names** are the accessor stem, not a name derived from the XML: they drop",
+        "  the `listOf` prefix (`listOfReactants` is `reactants`), and the binding methods of a",
+        "  list member are `get{Camel(name)}List()` and friends from that stem —",
+        "  `listOfQualitativeSpecies` has the stem `qualSpecies`, so the method is",
+        "  `getQualSpeciesList()`, not `getQualitativeSpeciesList()`.",
+        "* **The MathML sets ride on the array**: `mathOperators` and `mathConstants` are named",
+        "  properties of the returned array (its `length` and iteration still see only the class",
+        "  objects), read from the library's `MathOperator::ALL` / `MathConstant::ALL` at run",
+        "  time, so a table change moves them without a regeneration.",
         "",
         "The dispatch table (generated `src/generated/dispatch.rs`) answers the typed class of a",
         "generic element: `XmlElement.typed()` returns the instance, or `undefined` when the",
