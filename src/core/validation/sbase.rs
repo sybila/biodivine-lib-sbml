@@ -810,7 +810,7 @@ mod tests {
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model id="m" name="{value}">
     <listOfCompartments>
-      <compartment id="c" size="1" constant="true"/>
+      <compartment id="c" size="1" constant="true" units="dimensionless"/>
     </listOfCompartments>
   </model>
 </sbml>"#

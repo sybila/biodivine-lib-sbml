@@ -19,7 +19,16 @@ fn fixture(name: &str) -> Sbml {
         .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
 }
 
-use crate::test_support::rules_of_sbml;
+use crate::test_support::{rules_of_sbml, rules_of_sbml_without_undeclared_units};
+
+/// The rules of `document` apart from the undeclared-unit family: the fixtures are verbatim
+/// copies of the specification's examples, which leave units implicit, so the `complete()`
+/// profile reports those modelling warnings on them. These tests pin the `dyn` reports, and
+/// the family is pinned by its own tests in `crate::core::validation::undeclared_units`.
+fn dyn_rules(document: &Sbml) -> BTreeSet<String> {
+    rules_of_sbml_without_undeclared_units(document)
+}
+
 /// The four documents, and the one report the specification's own copy of the second one deserves.
 ///
 /// The second fixture is the RelaxNG test data's copy of the specification's second example, and that
@@ -28,21 +37,21 @@ use crate::test_support::rules_of_sbml;
 /// has no `keyref`). The complete example is the third fixture, and it is clean.
 #[test]
 fn the_fixtures_report_what_the_specification_writes() {
-    assert_eq!(rules_of_sbml(&fixture("dyn-example1.xml")), BTreeSet::new());
+    assert_eq!(dyn_rules(&fixture("dyn-example1.xml")), BTreeSet::new());
     assert_eq!(
-        rules_of_sbml(&fixture("dyn-example2.xml")),
+        dyn_rules(&fixture("dyn-example2.xml")),
         BTreeSet::from(["dyn-20306".to_string()])
     );
     assert_eq!(
-        rules_of_sbml(&fixture("dyn-example2-with-groups.xml")),
+        dyn_rules(&fixture("dyn-example2-with-groups.xml")),
         BTreeSet::new()
     );
     assert_eq!(
-        rules_of_sbml(&fixture("dyn-example-lattice.xml")),
+        dyn_rules(&fixture("dyn-example-lattice.xml")),
         BTreeSet::new()
     );
     assert_eq!(
-        rules_of_sbml(&fixture("spatial-components.xml")),
+        dyn_rules(&fixture("spatial-components.xml")),
         BTreeSet::new()
     );
 }
@@ -240,7 +249,7 @@ fn every_fixture_survives_an_edit_and_a_write() {
         } else {
             BTreeSet::new()
         };
-        let reported = rules_of_sbml(&reread);
+        let reported = dyn_rules(&reread);
         assert_eq!(
             reported, expected,
             "{name} reports what it did before the edit"

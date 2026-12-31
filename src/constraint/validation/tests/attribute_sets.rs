@@ -32,7 +32,7 @@ fn document(version: &str, model_extra: &str, inject: Header) -> String {
         r#"<sbml xmlns="{core}" level="3" version="2"
                  xmlns:fbc="{version}" fbc:required="false">
              <model id="m" {model_extra}>
-               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                <fbc:listOfGeneProducts>
                  <fbc:geneProduct fbc:id="g" fbc:label="b" {gene_product}/>
                </fbc:listOfGeneProducts>

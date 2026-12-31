@@ -28,6 +28,14 @@ pub(crate) fn rules_of(document: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Whether `id` is one of the seven undeclared-unit rules
+/// (`RECOMMENDED_EXCLUDED_RULES` in `crate::validation::profile`): the modelling rules a
+/// `complete()` report carries that the recommended profile leaves out, so a test of some
+/// other rule filters them through this one predicate instead of writing the ids out.
+pub(crate) fn is_undeclared_unit_rule(id: &str) -> bool {
+    crate::validation::profile::RECOMMENDED_EXCLUDED_RULES.contains(&id)
+}
+
 /// The rule ids an already-read document reports, as a sorted set.
 ///
 /// The fixture half of [`rules_of`]: for the tests that read their documents from `test-inputs/`
@@ -38,6 +46,16 @@ pub(crate) fn rules_of_sbml(document: &Sbml) -> BTreeSet<String> {
         .expect("Validation of a test document cannot be cancelled.")
         .into_iter()
         .map(|issue| issue.rule().to_string())
+        .collect()
+}
+
+/// The rule ids an already-read document reports apart from the undeclared-unit family, as a
+/// sorted set: [`rules_of_sbml`] with the seven ids [`is_undeclared_unit_rule`] names
+/// filtered out.
+pub(crate) fn rules_of_sbml_without_undeclared_units(document: &Sbml) -> BTreeSet<String> {
+    rules_of_sbml(document)
+        .into_iter()
+        .filter(|id| !is_undeclared_unit_rule(id))
         .collect()
 }
 

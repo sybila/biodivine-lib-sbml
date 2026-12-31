@@ -25,7 +25,7 @@ fn document(body: &str) -> String {
         r#"<sbml xmlns="{core}" level="3" version="2"
                  xmlns:qual="{qual}" qual:required="true">
              <model id="m">
-               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                {body}
              </model>
            </sbml>"#,

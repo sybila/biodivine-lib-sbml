@@ -78,19 +78,20 @@
 //! stated rules. Without them, "no issues" would mean "not checked" for a whole class of
 //! documents. The rest of the report is a verdict on what *was* checked.
 //!
-//! ## Recorded rules that are not emitted: the undeclared-unit family
+//! ## Emitted, but not compared: the undeclared-unit family
 //!
 //! `validated-rules.txt` carries `20511`, `20512`, `20513`, `20518`, `20616`, `20702` and
-//! `21174` as `#` lines. The specification states all seven unconditionally — a `Compartment`
-//! whose size unit is undeclared (20511 to 20513 key on `spatialDimensions` 1, 2 and 3; 20518
-//! on its absence), a `Species` whose substance unit is undeclared (20616), a `Parameter`
-//! (20702) or a `LocalParameter` (21174, Level 3 Version 2 only) whose unit is undeclared, each
-//! suppressed when the model declares the same attribute — and a check that reads exactly this
-//! text, with the inheritance step and the `spatialDimensions` keying, is straightforward. The
-//! crate emits none of them, because the test suite's expectations, which libSBML (the reference
-//! implementation) generates, embed two behaviours of its validation phases that the
-//! specification does not state. A check could only agree with them by copying that
-//! implementation's behaviour instead of following the text:
+//! `21174` as `#` lines, and the crate emits all seven (the module
+//! `crate::core::validation::undeclared_units`). The specification states all seven
+//! unconditionally — a `Compartment` whose size unit is undeclared (20511 to 20513 key on
+//! `spatialDimensions` 1, 2 and 3; 20518 on its absence), a `Species` whose substance unit is
+//! undeclared (20616), a `Parameter` (20702) or a `LocalParameter` (21174, Level 3 Version 2
+//! only) whose unit is undeclared, each suppressed when the model declares the same attribute —
+//! and the check reads exactly this text, with the inheritance step and the
+//! `spatialDimensions` keying. They stay out of the corpus comparison because the test suite's
+//! expectations, which libSBML (the reference implementation) generates, embed two behaviours
+//! of its validation phases that the specification does not state. A check could only agree
+//! with them by copying that implementation's behaviour instead of following the text:
 //!
 //!  1. **Suppression on core errors.** When a document carries a core-namespace validation
 //!     error, the reference implementation reports no unit rule at all; an error purely in a
@@ -101,23 +102,21 @@
 //!     unit rule once per submodel instantiation (up to seventeen times in the suite), while a
 //!     check of the declared objects reports each object once.
 //!
-//! The scale decides: on the Level 3 corpus a check that follows the text produces about 1,330
-//! reports the suite does not expect, almost all on documents of *other* rules that carry core
-//! errors, and each would have to be recorded as a known difference. On clean documents the check
-//! agrees with the reference implementation exactly; the disagreement is entirely the reference
-//! implementation's. Whether to emit the family anyway is an open decision, tracked in
-//! [issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115).
-//!
-//! `21174` is the strongest candidate to emit on its own: the suite holds no document for it and
-//! the reference implementation reports it on none tried, so the text alone decides, as it does
-//! for the function-definition rules 20301 and 20308, which are emitted. It is recorded with the
-//! family because emitting it alone produces 37 unexpected reports on suite documents of other
-//! rules, and a half-emitted family would be an inconsistent state.
+//! The scale decides against comparing them: on the Level 3 corpus a check that follows the
+//! text produces about 1,330 reports the suite does not expect, almost all on documents of
+//! *other* rules that carry core errors. On clean documents the check agrees with the reference
+//! implementation exactly; the disagreement is entirely the reference implementation's. The
+//! family is therefore tested with unit tests on clean documents (in
+//! `crate::core::validation::undeclared_units`) instead of through the corpus. `21174` is
+//! shipped with the family: the suite holds no document for it and the reference implementation
+//! reports it on none tried, so the text alone decides, as it does for the function-definition
+//! rules 20301 and 20308.
 //!
 //! The seven ids are also exactly the seven that [`ValidationProfile::recommended`] leaves out
-//! (`RECOMMENDED_EXCLUDED_RULES` in the `profile` submodule). The crate has no rule-table rows
-//! for them, so the exclusion holds trivially: no profile reports any of the seven until a
-//! future change implements the family.
+//! (`RECOMMENDED_EXCLUDED_RULES` in the `profile` submodule). They have rule-table rows and a
+//! check, so only `complete()` (or an explicit `with_rule`) reports them; the default profile
+//! leaves them out, as the decision of
+//! [issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115) states.
 //!
 //! ## Recorded rules that are not emitted: the schema catch-all, the advisory exponent, the two Level 2 duplicates, and three more Level 2 adjudications
 //!

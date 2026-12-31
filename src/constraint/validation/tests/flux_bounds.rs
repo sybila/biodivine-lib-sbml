@@ -22,7 +22,7 @@ fn document(version: &str, extra: &str, objective_type: &str) -> String {
         r#"<sbml xmlns="{core}" level="3" version="2"
                  xmlns:fbc="{version}" fbc:required="false">
              <model id="m">
-               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                <fbc:listOfFluxBounds metaid="fb" sboTerm="SBO:0000001" {extra}>
                  <fbc:fluxBound fbc:id="b" fbc:reaction="r" fbc:operation="equal" fbc:value="1"/>
                </fbc:listOfFluxBounds>

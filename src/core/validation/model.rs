@@ -3,8 +3,8 @@ use crate::constants::version::{document_level_version, LevelVersion};
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::sbo::{self, SboSubject};
 use crate::core::validation::{
-    apply_rule_10311, apply_rule_10313, compartment, event, reference_rules, species, uniqueness,
-    validate_list_of_objects, SbmlValidable,
+    apply_rule_10311, apply_rule_10313, compartment, event, reference_rules, species,
+    undeclared_units, uniqueness, validate_list_of_objects, SbmlValidable,
 };
 use crate::core::{AbstractRule, MetaId, Model, SId, UnitDefinition};
 use crate::xml::{
@@ -61,6 +61,13 @@ impl SbmlValidable for Model {
         self.apply_rule_20202(issues);
         self.apply_rule_20203(issues);
         self.apply_rule_20204(issues);
+
+        // The undeclared-unit family of the model: the four compartment rules (20511, 20512,
+        // 20513, 20518), the species rule (20616), the parameter rule (20702) and, in Level 3
+        // Version 2, the local-parameter rule (21174). Each asks one question - is the unit
+        // attribute of the object written, and is the model-level attribute of the same kind
+        // written - and reads the typed lists of the model in one pass.
+        undeclared_units::apply_rules(self, issues, check)?;
 
         if let Some(list_of_function_definition) = self.function_definitions().get() {
             validate_list_of_objects(

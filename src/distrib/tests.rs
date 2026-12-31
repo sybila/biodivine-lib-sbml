@@ -24,7 +24,7 @@ fn fixture(name: &str) -> Sbml {
         .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
 }
 
-use crate::test_support::rules_of_sbml;
+use crate::test_support::{rules_of_sbml, rules_of_sbml_without_undeclared_units};
 
 /// Every fixture validates without a report of a specification rule.
 ///
@@ -235,7 +235,11 @@ fn the_declared_but_unused_fixtures_carry_no_package_data() {
             })
             .unwrap_or(0);
         assert_eq!(uncertainties, 0, "{name} attaches no uncertainty");
-        assert!(rules_of_sbml(&document).is_empty(), "{name}");
+        // Apart from the undeclared-unit family: these external fixtures leave units implicit,
+        // so the `complete()` profile reports those modelling warnings on them. The point of
+        // the test is that no *package* report (and no other core report) appears.
+        let other = rules_of_sbml_without_undeclared_units(&document);
+        assert!(other.is_empty(), "{name}: {other:?}");
     }
 }
 
@@ -423,9 +427,9 @@ fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {
                      xmlns:distrib="http://www.sbml.org/sbml/level3/version1/distrib/version1"
                      distrib:required="true">
                  <model id="m">
-                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                    <listOfParameters>
-                     <parameter id="p" value="1" constant="true">
+                     <parameter id="p" value="1" constant="true" units="dimensionless">
                        <distrib:listOfUncertainties distrib:id="{identifier}" distrib:name="a list">
                          <distrib:uncertainty>
                            <distrib:uncertParameter distrib:value="0.3"

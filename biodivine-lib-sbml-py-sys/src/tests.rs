@@ -1247,7 +1247,7 @@ fn issues_and_descriptors_are_constructed_by_calling_the_class() {
 /// A Level 3 Version 2 document with one validity error (the compartment lacks the required
 /// `constant`, rule `20517`) and one library lint (the `qual` namespace is declared and never used,
 /// `unused-namespace`).
-const PROFILE_DOCUMENT: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" level="3" version="2"><model><listOfCompartments><compartment id="c"/></listOfCompartments></model></sbml>"#;
+const PROFILE_DOCUMENT: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" level="3" version="2"><model><listOfCompartments><compartment id="c" units="dimensionless"/></listOfCompartments></model></sbml>"#;
 
 #[test]
 fn rule_categories_and_validation_profiles_filter_the_report() {
