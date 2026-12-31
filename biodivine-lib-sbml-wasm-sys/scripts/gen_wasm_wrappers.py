@@ -144,16 +144,18 @@ DEFERRALS = {
 }
 
 #: --------------------------------------------------------------------------------------------
-#: The task A2 tables: the source facts the dispatch table and the manifest are generated from.
+#: The task A2 tables: the facts the dispatch table and the manifest are generated from.
 #:
 #: The dispatch table and the manifest need facts the rustdoc inventory does not carry: the
-#: *declared* element identity of every wrapper type (`ELEMENT_NAME`, `ELEMENT_NAMESPACE`,
-#: `XSI_TYPE` live as Rust constants, and rustdoc renders a constant without its value), the
-#: package a package-extended attribute or child belongs to (it is written as an `NS_*` constant
-#: in the accessor body), and the values an enumeration spells (they live in a `Display`
-#: implementation or in `strum` attributes). The Python layer reads the same kind of source fact
-#: (`public_surface.py` marks the wrapper types and reads the inheritance declarations from the
-#: source for exactly this reason), so this generator reads them the same way. Every fact that
+#: *declared* element identity of every wrapper type, the subtype relation and the values an
+#: enumeration spells. Those three now come as public data — the type registry of
+#: `xml::object_types` and the `ALL` constants of the enumerations, printed by
+#: `examples/probe_object_metadata` and read through `public_surface.read_object_metadata` —
+#: instead of by scanning `#[sbml_object(..)]` declarations, `XmlSubtype` implementations and
+#: `Display`/`strum` source. One fact is still read from an accessor body: the package a
+#: package-extended attribute or child belongs to, written as an `NS_*` constant there (a
+#: property/child view reports it at run time through `XmlProperty::namespace` /
+#: `XmlChild::namespace`, but no static table lists it per accessor yet). Every fact that
 #: cannot be read fails the run: nothing here is allowed to fall back to a guess.
 #: --------------------------------------------------------------------------------------------
 
@@ -347,73 +349,28 @@ class SbmlObjectDecl:
     xsi_type: str | None = None
 
 
-def scan_sbml_objects(src_root: str) -> dict[str, SbmlObjectDecl]:
-    """The `#[sbml_object(..)]` declarations of the crate, keyed by the struct's name.
+def object_declarations() -> dict[str, SbmlObjectDecl]:
+    """The declared identity of every wrapper type, from the public type registry.
 
-    The declaration may span several lines (a `names = [..]` list does) and is followed by further
-    attributes before the `pub struct`, so the scan looks for the declaration, reads its balanced
-    parentheses, and then finds the next `pub struct` — the same rule `public_surface.py` uses to
-    mark the wrapper types.
+    The registry (`xml::object_types`, printed by `examples/probe_object_metadata`) reads
+    each type's `SbmlObject` declaration, so the names, namespace and `xsi:type` here are
+    the values the type itself matches on — no `#[sbml_object(..)]` source scan.
     """
     declarations: dict[str, SbmlObjectDecl] = {}
-    struct_after = re.compile(r"pub struct ([A-Za-z_0-9]+)")
-    for path in rust_files(src_root):
-        text = read_text(path)
-        position = 0
-        while True:
-            start = text.find("#[sbml_object(", position)
-            if start < 0:
-                break
-            position = start + 1
-            # The balanced close of the declaration's argument list.
-            depth = 0
-            index = text.index("(", start)
-            open_at = index
-            while index < len(text):
-                if text[index] == "(":
-                    depth += 1
-                elif text[index] == ")":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                index += 1
-            arguments = text[open_at + 1 : index]
-            found = struct_after.search(text, index)
-            if found is None or found.start() - index > 1200:
-                # A documentation example or a macro expansion, not a declaration of a type of
-                # this crate: the scan skips it (the same rule `public_surface.py` applies when
-                # it marks the wrapper types). A generated class whose real declaration went
-                # unread fails below, when its identity is looked up.
-                continue
-            type_name = found.group(1)
-            name_match = re.search(r'\bname\s*=\s*"([^"]+)"', arguments)
-            names_match = re.search(r"\bnames\s*=\s*\[(.*?)\]", arguments, re.S)
-            namespace_match = re.search(r"\bnamespace\s*=\s*(NS_[A-Z_]+)", arguments)
-            xsi_match = re.search(r'\bxsi_type\s*=\s*"([^"]+)"', arguments)
-            names = re.findall(r'"([^"]+)"', names_match.group(1)) if names_match else []
-            primary = name_match.group(1) if name_match else (names[0] if names else None)
-            if (
-                primary is None
-                or namespace_match is None
-                # A declaration that does not name a plain `NS_*` constant is a documentation
-                # example (the trait's own docs build one with a path expression); the scan skips
-                # it, and a generated class whose real declaration went unread fails when its
-                # identity is looked up.
-                or namespace_match.group(1) not in NS_PACKAGE
-            ):
-                continue
-            if not names:
-                names = [primary]
-            elif primary not in names:
-                names = [primary, *names]
-            declarations[type_name] = SbmlObjectDecl(
-                type_name=type_name,
-                module="",
-                name=primary,
-                names=names,
-                namespace=namespace_match.group(1),
-                xsi_type=xsi_match.group(1) if xsi_match else None,
+    for type_name, record in ps.read_object_metadata()["types"].items():
+        if record["namespace"] not in NS_PACKAGE:
+            raise SystemExit(
+                f"`{type_name}` is declared in the namespace `{record['namespace']}`, "
+                "which the generator does not know"
             )
+        declarations[type_name] = SbmlObjectDecl(
+            type_name=type_name,
+            module=record["module"],
+            name=record["name"],
+            names=list(record["names"]),
+            namespace=record["namespace"],
+            xsi_type=record["xsi_type"],
+        )
     return declarations
 
 
@@ -582,40 +539,20 @@ def fact_of(body: str, accessor: str, path: str) -> tuple[str, str | None, str |
     )
 
 
-def enum_values(src_root: str, module: str, enum_name: str) -> list[str]:
+def enum_values(enum_name: str) -> list[str]:
     """The values an enumeration spells, as the document writes them.
 
-    Two spellings exist in the library and both are read: the `strum` serialize attributes of the
-    declaration (`BaseUnit`), and the `Enum::Variant => "spelling"` arms of the `Display`
-    (or `name`) implementation (every other enumeration). A file that carries neither fails the
-    run: the manifest must list the values the document spells, not a guess.
+    Read from the enumeration's `ALL` constant through the metadata probe: the list and
+    the `Display` spelling agree by a Rust test, so the manifest lists the values the
+    document spells, not a guess from `strum` or `Display` source.
     """
-    module_dir = os.path.join(src_root, module)
-    for path in rust_files(module_dir):
-        text = read_text(path)
-        declaration = re.search(rf"\bpub enum {re.escape(enum_name)}\b", text)
-        if declaration is None:
-            continue
-        # The `strum` spellings of the declaration itself.
-        end = text.find("\n}", declaration.end())
-        block = text[declaration.end() : end if end >= 0 else len(text)]
-        values = re.findall(r'#\[strum\(serialize\s*=\s*"([^"]+)"\)\]', block)
-        if values:
-            return values
-        # The written spellings: every `Enum::Variant => "spelling"` arm in the file, in order.
-        values = []
-        for match in re.finditer(
-            rf'\b{re.escape(enum_name)}::([A-Za-z_0-9]+)\s*=>\s*"([^"]+)"', text
-        ):
-            if match.group(2) not in values:
-                values.append(match.group(2))
-        if not values:
-            raise SystemExit(
-                f"`pub enum {enum_name}` in {path} spells no values (no strum attributes, no "
-                "`Display` arms the generator recognises)"
-            )
-        return values
-    raise SystemExit(f"`pub enum {enum_name}` is not declared in the `{module}` module")
+    enums = ps.read_object_metadata()["enums"]
+    if enum_name not in enums:
+        raise SystemExit(
+            f"`{enum_name}` has no `ALL` in the metadata probe; teach "
+            "`examples/probe_object_metadata.rs` the enumeration"
+        )
+    return enums[enum_name]
 
 
 
@@ -909,9 +846,8 @@ class WasmGenerator:
                     )
                 self.classes[item.path] = name
         self.class_names = set(self.classes.values())
-        #: The subtype-to-supertype map of the crate, read from the same source declarations the
-        #: Python layer reads (rustdoc renders the trait's type parameters, not the concrete
-        #: supertypes).
+        #: The subtype-to-supertype map of the crate, from the public type registry (rustdoc
+        #: renders the trait's type parameters, not the concrete supertypes).
         raw_supers = ps.read_inheritance(ps.DEFAULT_SRC)
         by_type_name = {path.rpartition("::")[2]: path for path in self.classes}
         self.supers: dict[str, str] = {}  # subtype JS name -> supertype JS name
@@ -926,14 +862,14 @@ class WasmGenerator:
                 )
             self.supers[self.classes[by_type_name[sub]]] = self.classes[by_type_name[target]]
         #: The declared identity of every class, and the per-class facts built from it.
-        declarations = scan_sbml_objects(ps.DEFAULT_SRC)
+        declarations = object_declarations()
         self.info: dict[str, ClassInfo] = {}
         for path, js_name in self.classes.items():
             type_name = path.rpartition("::")[2]
             decl = declarations.get(type_name)
             if decl is None:
                 raise SystemExit(
-                    f"`{type_name}` is generated but carries no `#[sbml_object(..)]` declaration"
+                    f"`{type_name}` is generated but has no row in the public type registry"
                 )
             module = path.split("::")[0]
             decl.module = module
@@ -1164,10 +1100,10 @@ class WasmGenerator:
         return self._fact_cache[key]
 
     def enum_spelling(self, value: str) -> list[str]:
-        """The values an enumeration value type spells, read from the library source."""
+        """The values an enumeration value type spells, from its `ALL` constant."""
         if value not in self._enum_cache:
-            module, _manifest_name = ENUM_VALUE_TYPES[value]
-            self._enum_cache[value] = enum_values(ps.DEFAULT_SRC, module, value)
+            _module, _manifest_name = ENUM_VALUE_TYPES[value]
+            self._enum_cache[value] = enum_values(value)
         return self._enum_cache[value]
 
     # -- rendering -------------------------------------------------------------------------------
@@ -1964,10 +1900,11 @@ class WasmGenerator:
             "//! (`FbcSpecies.castFromSuper`). A view is a class whose supertype lives in another",
             "//! library module and which claims only its supertype's tags.",
             "//!",
-            "//! The order is derived, not hand-written: the subtype map comes from the crate's own",
-            "//! `impl XmlSubtype<Super> for Sub` declarations (the same source the Python layer",
-            "//! reads), and the tag-to-classes map from the `#[sbml_object(..)]` declarations. A tag",
-            "//! two unrelated classes claim fails the generator run rather than guessing.",
+            "//! The order is derived, not hand-written: the subtype map and the tag-to-classes",
+            "//! map come from the public type registry (`xml::object_types`, printed by",
+            "//! `examples/probe_object_metadata`), which reads each type's `SbmlObject`",
+            "//! declaration and subtype relation as data. A tag two unrelated classes claim",
+            "//! fails the generator run rather than guessing.",
             "//!",
             "//! The fixture table at the bottom is data for the test suite (workbench spec, section",
             "//! 5.6): one row per class and element tag, each with the element to build and the class",
@@ -2095,11 +2032,10 @@ class WasmGenerator:
             "//! same lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports",
             "//! return), so a consumer reads them from the manifest alone.",
             "//!",
-            "//! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]",
-            "//! declarations, the member package and namespace from the `NS_*` constant the",
-            "//! accessor body writes,",
-            "//! the enumeration values from the `Display` implementation or the `strum` attributes.",
-            "//! A fact the generator cannot read fails the run.",
+            "//! The facts are read, not hand-written: the identity and the subtype relation from",
+            "//! the public type registry, the enumeration values from each enumeration's `ALL`",
+            "//! constant, and the member package from the `NS_*` constant the accessor body",
+            "//! writes. A fact the generator cannot read fails the run.",
             "//!",
             "//! The reference attributes are marked at run time from the library's own reference",
             "//! table (the `references` module, workbench spec section 6.2, task A4): every",
@@ -3025,7 +2961,7 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "fabricated tag) — those stay with the generic `XmlElement` wrapper. The order is the",
         "library's own `SbmlObject::matches_element` applied most-specific-first (a subtype always",
         "precedes its supertypes; `xsi:type` discrimination falls out of the same order), derived",
-        "from the crate's `impl XmlSubtype<Super> for Sub` and `#[sbml_object(..)]` declarations.",
+        "from the public type registry (`xml::object_types`).",
         "Every generated class also carries its identity surface as static and instance methods:",
         "`elementName()`, `elementNamespace()`, `xsiType()`, `elementNames()`,",
         "`matchesElement(element)`, `isElement()`, `tryFromElement(element)`, and the subtype",

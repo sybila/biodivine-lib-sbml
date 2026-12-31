@@ -131,22 +131,6 @@ generated `Cn` class carries the read/write `units` member (`getUnits` / `setUni
 `clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the
 specification requires).
 
-## Setting formulas, notes and annotations
-
-Every formula site writes its formula back: `setMath(node)` replaces the `math` child
-with a new formula holding the `MathNode`, and `setMathInfix(text)` replaces it with
-the formula the infix text denotes (the same structured failure as `parseInfix` on a
-syntax error, and the previous formula stays when the text does not parse).
-`Math.fromInfix(document, text)` builds the detached `<math>` element itself. Every
-`SBase` class writes its free-form children from source text:
-`setNotesFromXhtml(source)` (the content of a `<notes>` element; unprefixed element
-names are read in the XHTML namespace) and `setAnnotationFromXml(source)` (a complete
-`<annotation>` document). The namespace handling lives in the Rust crate, so the
-written document round-trips: a notes fragment's `<p>` is written with the XHTML
-declaration on the `<p>`, never as a default declaration on `<notes>`, and an
-annotation subtree's namespaces are declared where they are first used. A malformed
-source throws an `SbmlValueError` and leaves the document unchanged.
-
 ## The references bridge (task A4)
 
 `SbmlDocument.referencesTo(sid)`, `referencesToMetaid(metaid)`, `renameSid(old, new)`
@@ -339,7 +323,7 @@ element is not a typed object (a render-package element, a `<listOf*>` container
 fabricated tag) — those stay with the generic `XmlElement` wrapper. The order is the
 library's own `SbmlObject::matches_element` applied most-specific-first (a subtype always
 precedes its supertypes; `xsi:type` discrimination falls out of the same order), derived
-from the crate's `impl XmlSubtype<Super> for Sub` and `#[sbml_object(..)]` declarations.
+from the public type registry (`xml::object_types`).
 Every generated class also carries its identity surface as static and instance methods:
 `elementName()`, `elementNamespace()`, `xsiType()`, `elementNames()`,
 `matchesElement(element)`, `isElement()`, `tryFromElement(element)`, and the subtype
@@ -361,8 +345,8 @@ with a reason, not a silent gap.
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **8191 items**, of which **4040 are bound**.
-The generated layer covers the **108** wrapper types with **3176**
+layer's rules: **7576 items**, of which **3463 are bound**.
+The generated layer covers the **108** wrapper types with **2597**
 member groups and **58** list classes; **291** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special
 classes (`Sbml`, `SbmlIssue`, `RuleSet`, `MathNode`, ...) are bound by the Python rules

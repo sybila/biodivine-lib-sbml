@@ -1,3 +1,4 @@
+use crate::constants::namespaces::{Namespace, NS_EMPTY};
 use crate::xml::{XmlElement, XmlPropertyType};
 use biodivine_lib_xml_dom::QualifiedName;
 
@@ -80,6 +81,19 @@ pub trait XmlProperty<T: XmlPropertyType>: Sized {
     ///
     /// This name should be associated with the property and be effectively constant.
     fn simple_name(&self) -> &str;
+
+    /// The namespace the attribute of this property belongs to, as the `(prefix, url)` pair
+    /// the crate writes with.
+    ///
+    /// The default is the empty namespace: a plain
+    /// [`Property`](crate::xml::Property) is an unprefixed attribute in no namespace.
+    /// [`SbmlProperty`](crate::xml::SbmlProperty) overrides this with the namespace its
+    /// accessor was declared with — the core namespace for a core attribute, the package
+    /// namespace for a package attribute — so the package an accessor belongs to is data
+    /// the view carries, not a fact only its constructor call states.
+    fn namespace(&self) -> Namespace {
+        NS_EMPTY
+    }
 
     /// Returns `true` if the underlying XML attribute has a known, set value.
     ///

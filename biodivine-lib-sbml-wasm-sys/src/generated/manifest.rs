@@ -26,11 +26,10 @@
 //! same lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports
 //! return), so a consumer reads them from the manifest alone.
 //!
-//! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]
-//! declarations, the member package and namespace from the `NS_*` constant the
-//! accessor body writes,
-//! the enumeration values from the `Display` implementation or the `strum` attributes.
-//! A fact the generator cannot read fails the run.
+//! The facts are read, not hand-written: the identity and the subtype relation from
+//! the public type registry, the enumeration values from each enumeration's `ALL`
+//! constant, and the member package from the `NS_*` constant the accessor body
+//! writes. A fact the generator cannot read fails the run.
 //!
 //! The reference attributes are marked at run time from the library's own reference
 //! table (the `references` module, workbench spec section 6.2, task A4): every

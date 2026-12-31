@@ -20,6 +20,11 @@ pub enum FbcType {
     Minimize,
 }
 
+impl FbcType {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[FbcType::Maximize, FbcType::Minimize];
+}
+
 impl Display for FbcType {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let xsi = match self {

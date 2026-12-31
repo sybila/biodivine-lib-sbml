@@ -411,6 +411,20 @@ pub enum Role {
     Undefined,
 }
 
+impl Role {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        Role::Substrate,
+        Role::Product,
+        Role::Sidesubstrate,
+        Role::Sideproduct,
+        Role::Modifier,
+        Role::Activator,
+        Role::Inhibitor,
+        Role::Undefined,
+    ];
+}
+
 impl TryFrom<String> for Role {
     type Error = String;
 

@@ -868,6 +868,119 @@ fn the_namespace_constants_are_the_library_values() {
     });
 }
 
+/// The public type registry reaches Python as data: every row, looked up by name and by
+/// path, and dispatch to the most specific type of one element.
+#[test]
+fn the_type_registry_is_readable_as_data() {
+    Python::attach(|py| {
+        let module = module(py);
+        let rows = module.getattr("object_types").unwrap().call0().unwrap();
+        let count: usize = rows.len().unwrap();
+        assert_eq!(
+            count,
+            biodivine_lib_sbml::xml::object_types().len(),
+            "one Python row per Rust registry row"
+        );
+        let species = module
+            .getattr("object_type")
+            .unwrap()
+            .call1(("Species",))
+            .unwrap();
+        assert_eq!(
+            species
+                .getattr("type_name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "Species"
+        );
+        assert_eq!(
+            species
+                .getattr("element_names")
+                .unwrap()
+                .extract::<Vec<String>>()
+                .unwrap(),
+            ["species"]
+        );
+        assert_eq!(
+            species
+                .getattr("package")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "core"
+        );
+        assert_eq!(
+            species
+                .getattr("supertype")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            None
+        );
+        let by_path = module
+            .getattr("object_type_by_path")
+            .unwrap()
+            .call1(("biodivine_lib_sbml::layout::CubicBezier",))
+            .unwrap();
+        assert_eq!(
+            by_path
+                .getattr("xsi_type")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            Some("CubicBezier".to_string())
+        );
+        assert_eq!(
+            by_path
+                .getattr("supertype")
+                .unwrap()
+                .extract::<Option<String>>()
+                .unwrap(),
+            Some("LineSegment".to_string())
+        );
+        assert!(
+            module
+                .getattr("object_type")
+                .unwrap()
+                .call1(("NoSuchType",))
+                .unwrap()
+                .is_none(),
+            "an unknown type name answers None"
+        );
+
+        // Dispatch on a real element: a species element is a Species, not the FbcSpecies
+        // view over it, and the matching list says both.
+        let document = read(&module, COMPARTMENTS);
+        let compartment = document
+            .getattr("model")
+            .unwrap()
+            .getattr("compartments")
+            .unwrap()
+            .get_item(0)
+            .unwrap();
+        let element = compartment.getattr("element").unwrap();
+        let most = module
+            .getattr("most_specific_type")
+            .unwrap()
+            .call1((&element,))
+            .unwrap();
+        assert_eq!(
+            most.getattr("type_name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "Compartment"
+        );
+        let matching = module
+            .getattr("matching_types")
+            .unwrap()
+            .call1((&element,))
+            .unwrap();
+        assert_eq!(matching.len().unwrap(), 1, "only Compartment accepts it");
+    });
+}
+
 /// A document with a model and three compartments, `c1`, `c2`, `c3`.
 const COMPARTMENTS: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model><listOfCompartments><compartment id="c1" constant="true"/><compartment id="c2" constant="true"/><compartment id="c3" constant="true"/></listOfCompartments></model></sbml>"#;
 

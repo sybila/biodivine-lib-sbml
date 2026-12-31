@@ -61,6 +61,14 @@ pub enum TransitionOutputEffect {
     AssignmentLevel,
 }
 
+impl TransitionOutputEffect {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        TransitionOutputEffect::Production,
+        TransitionOutputEffect::AssignmentLevel,
+    ];
+}
+
 impl TryFrom<String> for TransitionOutputEffect {
     type Error = String;
 

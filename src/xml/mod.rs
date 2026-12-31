@@ -51,8 +51,11 @@
 //! [`XmlWrapper::xml_element`] is the canonical surface of element
 //! data. Then [`XmlProperty`] and [`XmlChild`] for the two
 //! accessor families, and [`XmlSubtype`] for the checked conversions between
-//! related object types. [`crate::core::SBase`] is the first typed object to read, and [`crate::extension`]
-//! is what an SBML package written outside this crate builds with these types.
+//! related object types. [`object_types`] is the public registry of every wrapper type —
+//! their declared identities and subtype relations as data — and [`most_specific_type`]
+//! dispatches an element to the most specific type that accepts it. [`crate::core::SBase`]
+//! is the first typed object to read, and [`crate::extension`] is what an SBML package
+//! written outside this crate builds with these types.
 //!
 //! ## Outside this crate
 //!
@@ -67,6 +70,10 @@ mod xml_wrapper;
 
 /// Implementation of the [SbmlObject] trait: the declared XML identity of an SBML object type.
 mod xml_object;
+
+/// The public metadata of the object model: every wrapper type, as data, and dispatch to the
+/// most specific type of an element.
+mod object_types;
 
 /// Declaration of the [XmlPropertyType] trait.
 mod xml_property_type;
@@ -119,6 +126,10 @@ pub use crate::xml::impl_xml_child::{
 pub use crate::xml::impl_xml_property::{
     DynamicProperty, OptionalDynamicProperty, OptionalProperty, Property, RequiredDynamicProperty,
     RequiredProperty,
+};
+pub use crate::xml::object_types::{
+    matching_types, most_specific_type, object_type, object_type_by_path, object_types,
+    ObjectTypeInfo,
 };
 pub use crate::xml::xml_child::{OptionalXmlChild, RequiredXmlChild, XmlChild, XmlChildDefault};
 pub use crate::xml::xml_element::XmlElement;
