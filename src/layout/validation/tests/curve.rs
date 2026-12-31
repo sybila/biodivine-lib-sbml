@@ -380,3 +380,119 @@ fn a_segment_point_is_a_layout_element() {
         );
     }
 }
+
+/// A `CubicBezier`'s points are reported by the rule of the class that owns them, and a
+/// missing point by the rule of the shape.
+///
+/// `start` and `end` are a `LineSegment`'s points, so a duplicated one on a `CubicBezier`
+/// is `layout-21503` (`layout-21503-fail-01-05`/`-01-06`), while a duplicated base point
+/// is `layout-21603`. A point that is *missing*, on the other hand, is reported under the
+/// shape's own rule: a `CubicBezier` without a `start` is `layout-21603`
+/// (`layout-21603-fail-01-02`/`-01-03`), not `layout-21503`.
+#[test]
+fn a_cubic_bezier_point_is_reported_by_the_rule_that_owns_it() {
+    struct Row {
+        name: &'static str,
+        segments: &'static str,
+        expected: &'static [&'static str],
+    }
+
+    let rows = [
+        Row {
+            name: "a duplicated `start` on a CubicBezier",
+            segments: r#"                <layout:curveSegment xsi:type="CubicBezier">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21503"],
+        },
+        Row {
+            name: "a duplicated `end` on a CubicBezier",
+            segments: r#"                <layout:curveSegment xsi:type="CubicBezier">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21503"],
+        },
+        Row {
+            name: "a duplicated `basePoint1` on a CubicBezier",
+            segments: r#"                <layout:curveSegment xsi:type="CubicBezier">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21603"],
+        },
+        Row {
+            name: "a missing `start` on a CubicBezier",
+            segments: r#"                <layout:curveSegment xsi:type="CubicBezier">
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21603"],
+        },
+        Row {
+            name: "a missing `end` on a CubicBezier",
+            segments: r#"                <layout:curveSegment xsi:type="CubicBezier">
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                </layout:curveSegment>"#,
+            expected: &["layout-21603"],
+        },
+    ];
+
+    for row in rows {
+        let rules = rules_of_segments(row.segments);
+        assert_eq!(
+            rules, row.expected,
+            "{}: the segment is reported for these rules",
+            row.name
+        );
+    }
+}
+
+/// A segment whose `xsi:type` is missing or names no shape gets no `layout-21503` /
+/// `layout-21603` report at all.
+///
+/// Without a shape the check cannot tell whether a `basePoint` is a required point of a
+/// `CubicBezier` or a stray element of a `LineSegment`, so it stays silent and the
+/// discriminator is the only curve-segment fault reported (`layout-10401` for a missing
+/// `xsi:type`, `layout-10402` for an invalid one) - the `10102-fail-02-*` documents, whose
+/// segments carry all four points under an `xsi:type` of `"3"`.
+#[test]
+fn a_segment_without_a_shape_gets_no_point_report() {
+    for (discriminator, expected) in [
+        ("", "layout-10401"),
+        (r#" xsi:type="3""#, "layout-10402"),
+        (r#" xsi:type="Line""#, "layout-10402"),
+    ] {
+        let segments = format!(
+            r#"                <layout:curveSegment{discriminator}>
+                  <layout:start layout:x="0" layout:y="0"/>
+                  <layout:basePoint1 layout:x="1" layout:y="1"/>
+                  <layout:basePoint2 layout:x="2" layout:y="2"/>
+                  <layout:end layout:x="3" layout:y="3"/>
+                </layout:curveSegment>"#
+        );
+        let rules = rules_of_segments(&segments);
+        assert!(
+            rules.contains(&expected.to_string()),
+            "the discriminator is reported as {expected} for `{discriminator}`: {rules:?}"
+        );
+        assert!(
+            !rules.contains(&"layout-21503".to_string())
+                && !rules.contains(&"layout-21603".to_string()),
+            "no point report without a shape for `{discriminator}`: {rules:?}"
+        );
+    }
+}

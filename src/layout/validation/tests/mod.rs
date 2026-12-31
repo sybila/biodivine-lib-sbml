@@ -266,3 +266,67 @@ fn a_species_reference_glyph_in_a_sub_glyph_list_is_validated() {
         rules_of(&issues)
     );
 }
+
+/// A `graphicalObject` must contain *exactly one* `boundingBox`, so two of them are
+/// `layout-20407` - the same rule a missing one breaks - not `layout-20403`, which is
+/// the package half of the content model and answers a stray Layout child.
+/// (`layout-20407-fail-01-01`: two `boundingBox` children.)
+#[test]
+fn a_graphical_object_with_two_bounding_boxes_reports_layout_20407() {
+    let document = |bounding_boxes: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core"
+      xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+      level="3" version="1" layout:required="false">
+  <model id="m">
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <layout:listOfLayouts>
+      <layout:layout layout:id="l">
+        <layout:dimensions layout:width="1" layout:height="1"/>
+        <layout:listOfAdditionalGraphicalObjects>
+          <layout:graphicalObject layout:id="g">
+{bounding_boxes}
+          </layout:graphicalObject>
+        </layout:listOfAdditionalGraphicalObjects>
+      </layout:layout>
+    </layout:listOfLayouts>
+  </model>
+</sbml>"#
+        )
+    };
+    let box_ = |id: &str| {
+        format!(
+            r#"            <layout:boundingBox layout:id="{id}">
+              <layout:position layout:x="0" layout:y="0"/>
+              <layout:dimensions layout:width="1" layout:height="1"/>
+            </layout:boundingBox>"#
+        )
+    };
+    let two = document(&format!("{}\n{}", box_("bb1"), box_("bb2")));
+    let issues = Sbml::read_str(&two)
+        .expect("the document is well-formed XML")
+        .validate()
+        .expect("validation cannot be cancelled");
+    let rules = rules_of(&issues);
+    assert!(
+        rules.contains("layout-20407"),
+        "two boundingBox children break the exactly-one rule: {rules:?}"
+    );
+    assert!(
+        !rules.contains("layout-20403"),
+        "no at-most-one report for the duplicate: {rules:?}"
+    );
+
+    // The missing case already reported `layout-20407`; it stays that way.
+    let none = document("");
+    let issues = Sbml::read_str(&none)
+        .expect("the document is well-formed XML")
+        .validate()
+        .expect("validation cannot be cancelled");
+    assert!(
+        rules_of(&issues).contains("layout-20407"),
+        "no boundingBox at all also breaks the exactly-one rule: {:?}",
+        rules_of(&issues)
+    );
+}
