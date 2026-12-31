@@ -22,8 +22,9 @@
 //! with a value that is malformed, that names no unit definition, or that the unit algebra cannot
 //! expand is *set* for this family: the rules of `10311` and `10313` own a malformed or dangling
 //! reference, and a check may assume only what another rule already reports (task brief 3.5).
-//! A dangling unit reference never suppresses a report of this family and never causes one: the
-//! rule text speaks of the attribute *not being set*, and nothing else.
+//! A dangling unit reference is *set* for this family, so it suppresses a report of this
+//! family (rules 10311/10313 own the dangling reference itself): the rule text speaks of
+//! the attribute *not being set*, and nothing else.
 //!
 //! # The inheritance step
 //!
