@@ -143,11 +143,8 @@ pub trait XmlProperty<T: XmlPropertyType>: Sized {
     /// for the `Ok(None)` case; a checked read that *errors* panics with the error instead.
     fn panic_missing_or_malformed(&self) -> ! {
         if let Some(raw) = self.get_raw() {
-            panic!(
-                "Malformed value '{raw}' for attribute `{}`: the attribute is present, but \
-                 its value does not represent a valid value for this attribute.",
-                self.simple_name()
-            );
+            let name = self.simple_name();
+            panic!("Malformed value '{raw}' for attribute `{name}`: present but not valid.");
         }
         panic!("Missing value for attribute `{}`.", self.simple_name())
     }
@@ -258,11 +255,10 @@ pub trait RequiredXmlProperty<T: XmlPropertyType>: XmlProperty<T> {
     /// see [`XmlProperty::panic_missing_or_malformed`]).
     fn get(&self) -> T {
         match self.get_checked() {
-            Err(error) => panic!(
-                "Invalid value for attribute `{}`: {}",
-                self.simple_name(),
-                error
-            ),
+            Err(error) => {
+                let name = self.simple_name();
+                panic!("Invalid value for attribute `{name}`: {error}")
+            }
             Ok(None) => self.panic_missing_or_malformed(),
             Ok(Some(value)) => value,
         }

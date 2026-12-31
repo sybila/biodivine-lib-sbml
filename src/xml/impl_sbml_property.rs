@@ -239,11 +239,10 @@ impl<T: XmlPropertyType> crate::xml::RequiredXmlProperty<T> for RequiredSbmlProp
     fn get(&self) -> T {
         match self.get_checked() {
             Ok(Some(value)) => return value,
-            Err(error) => panic!(
-                "Invalid value for attribute `{}`: {}",
-                self.simple_name(),
-                error
-            ),
+            Err(error) => {
+                let name = self.simple_name();
+                panic!("Invalid value for attribute `{name}`: {error}")
+            }
             Ok(None) => {}
         }
         // A present-but-unreadable value (an identifier type reads a malformed value as
