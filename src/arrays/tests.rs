@@ -267,3 +267,20 @@ fn a_core_document_has_no_arrays_content() {
         assert!(species.indices().get().is_none());
     }
 }
+
+/// An index takes a new formula from infix text and from a `MathNode`.
+#[test]
+fn an_index_takes_a_new_formula() {
+    let document = fixture();
+    let index = Index::new_for(document.xml_element().document(), "variable", 0);
+    index.set_math_infix("n + 1").expect("a formula");
+    assert!(index.math().get().is_some());
+    index.set_math(crate::math::MathNode::ci(
+        document.xml_element().document(),
+        "n",
+    ));
+    assert_eq!(
+        crate::math::infix::print(&index.math_node().expect("the formula was replaced")).text(),
+        "n"
+    );
+}

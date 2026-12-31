@@ -1687,6 +1687,62 @@ fn every_formula_site_takes_a_new_formula_from_a_node_and_from_infix() {
     );
 }
 
+/// Every optional formula site takes a new formula from infix text and from a
+/// `MathNode`, replacing (or creating) its `math` child.
+#[test]
+fn every_optional_site_takes_a_new_formula() {
+    let document = Sbml::read_str(&document_without_formulas()).expect("A readable document.");
+    let model = document.model().get().expect("The document has a model.");
+    let handle = document.xml_element().document();
+    // The sites are exercised through their own `set_math_infix`/`set_math`, so a
+    // delegator that forgets to write fails here, not only for the sites above.
+    let function_definition = model.function_definitions().get().unwrap().get(0);
+    let initial_assignment = model.initial_assignments().get().unwrap().get(0);
+    let rules: Vec<_> = model.rules().get().unwrap().iter().collect();
+    let kinetic_law = model
+        .reactions()
+        .get()
+        .unwrap()
+        .get(0)
+        .kinetic_law()
+        .get()
+        .unwrap();
+    let constraint = model.constraints().get().unwrap().get(0);
+    let event = model.events().get().unwrap().get(0);
+    let trigger = event.trigger().get().unwrap();
+    let priority = event.priority().get().unwrap();
+    let delay = event.delay().get().unwrap();
+    let assignment = event.event_assignments().get().unwrap().get(0);
+
+    macro_rules! check {
+        ($site:expr) => {{
+            $site.set_math_infix("x + 1").expect("a formula");
+            assert_eq!(
+                crate::math::infix::print(&$site.math_node().expect("the formula was written"))
+                    .text(),
+                "x + 1"
+            );
+            $site.set_math(MathNode::ci(handle.clone(), "y"));
+            assert_eq!(
+                crate::math::infix::print(&$site.math_node().expect("the formula was replaced"))
+                    .text(),
+                "y"
+            );
+        }};
+    }
+    check!(function_definition);
+    check!(initial_assignment);
+    for rule in &rules {
+        check!(rule);
+    }
+    check!(kinetic_law);
+    check!(constraint);
+    check!(trigger);
+    check!(priority);
+    check!(delay);
+    check!(assignment);
+}
+
 /// `Math::from_infix` builds a formula whose MathML declaration is on the `<math>`
 /// element, and reports a bad text without building anything.
 #[test]

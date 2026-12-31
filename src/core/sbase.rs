@@ -1081,7 +1081,6 @@ mod tests {
         );
     }
 
-<<<<<<< HEAD
     /// A rejected identifier states the pattern it fails, so a caller does not have to
     /// explain the syntax itself: the error names the value, the regular expression and
     /// the first-character rule.
@@ -1104,7 +1103,6 @@ mod tests {
             "_ok1"
         );
     }
-=======
     /// The model of the test document, for the content setters below.
     fn the_model(sbml: &Sbml) -> crate::core::Model {
         sbml.model().get().expect("the test document has a model")
@@ -1248,5 +1246,4 @@ mod tests {
         assert!(model.set_annotation_from_xml("<annotation>").is_err());
         assert_eq!(sbml.to_xml_string().expect("the document writes"), before);
     }
->>>>>>> f4405cb (Set formulas, notes and annotations through the bindings (issue #95))
 }
