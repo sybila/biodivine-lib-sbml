@@ -536,6 +536,13 @@ fn parse_xml_source(source: &str, what: &str) -> Result<Document, String> {
 /// prefix keeps it. A fragment source is wrapped as-is. The probe root itself is
 /// never cloned into the target document; only its children are.
 fn notes_probe(source: &str) -> Result<biodivine_lib_xml_dom::Element, String> {
+    // The probe root's prefixed declarations, when a complete `<notes>` source
+    // contributes its children: a prefix declared only on the source root
+    // (`<notes xmlns:foo="urn:foo"><foo:bar/></notes>`) would be lost when
+    // the children are re-serialized, so it is carried onto the probe root.
+    // The source root's *default* declaration is deliberately not carried:
+    // the probe's XHTML default is what reads unprefixed content as XHTML.
+    let mut extra_declarations = String::new();
     let content: String = if let Ok(document) = Document::parse_string(source) {
         if let Some(root) = document.root() {
             let namespace = root
@@ -549,6 +556,15 @@ fn notes_probe(source: &str) -> Result<biodivine_lib_xml_dom::Element, String> {
                     })
                     .unwrap_or(true)
             {
+                for (prefix, namespace) in root.namespace_declarations() {
+                    if let (Some(prefix), Some(namespace)) = (prefix, namespace) {
+                        extra_declarations.push_str(&format!(
+                            " xmlns:{}=\"{}\"",
+                            prefix.as_str(),
+                            namespace.uri()
+                        ));
+                    }
+                }
                 root.children()
                     .iter()
                     .map(|child| child.to_string())
@@ -563,8 +579,9 @@ fn notes_probe(source: &str) -> Result<biodivine_lib_xml_dom::Element, String> {
         source.to_string()
     };
     let wrapped = format!(
-        "<notes xmlns=\"{}\">{content}</notes>",
-        crate::constants::namespaces::URL_HTML
+        "<notes xmlns=\"{}\"{}>{content}</notes>",
+        crate::constants::namespaces::URL_HTML,
+        extra_declarations
     );
     let document = parse_xml_source(&wrapped, "notes")?;
     document
@@ -1362,6 +1379,18 @@ mod tests {
             notes.child_elements()[0].namespace_url(),
             "http://www.w3.org/1999/xhtml"
         );
+
+        // A prefix declared only on the source `<notes>` root survives the
+        // re-wrapping of its children.
+        model
+            .set_notes_from_xhtml(r#"<notes xmlns:foo="urn:foo"><foo:bar/></notes>"#)
+            .expect("a prefix declared on the source root is carried over");
+        let reparsed = Sbml::read_str(&sbml.to_xml_string().expect("the document writes"))
+            .expect("the written document parses back");
+        let notes = SBase::notes(&the_model(&reparsed))
+            .get()
+            .expect("the reparsed notes");
+        assert_eq!(notes.child_elements()[0].namespace_url(), "urn:foo");
     }
 
     /// A source whose root is not an `<annotation>` element in the core namespace or in
