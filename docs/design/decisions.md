@@ -1121,11 +1121,11 @@ assumes a finding another phase reports could read a report the filter had alrea
 
 **`validate()` changes meaning, and the change is the point.** The default report is now the
 recommended one: every rule the crate checks, with the seven undeclared-unit ids of
-`RECOMMENDED_EXCLUDED_RULES` left out. The crate does not emit those seven yet (the programme
-recorded them with their reasons), so the exclusion changes no document's report today; the day
-the family lands, `validate()` will leave it out on purpose, and a caller that wants every rule
-the crate can report passes `ValidationProfile::complete()` to
-`Sbml::validate_profile` - what the corpus tools do, because a comparison against the suite's
-expectation files needs every rule the crate can report. The alternative - keeping `validate()`
-complete and adding a narrowed method - would have made the noisy report the default for exactly
-the callers the profiles exist for.
+`RECOMMENDED_EXCLUDED_RULES` left out. The family has since landed (issue #115): it is emitted
+under `complete()` and an explicit `with_rule`, and `recommended()` leaves it out on purpose, so
+`validate()` reports are unchanged by the family landing. A caller that wants every rule the
+crate can report passes `ValidationProfile::complete()` to `Sbml::validate_profile` - what the
+corpus tools do, because a comparison against the suite's expectation files needs every rule
+the crate can report. The alternative - keeping `validate()` complete and adding a narrowed
+method - would have made the noisy report the default for exactly the callers the profiles
+exist for.

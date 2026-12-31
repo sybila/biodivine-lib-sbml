@@ -19,23 +19,14 @@ fn fixture(name: &str) -> Sbml {
         .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
 }
 
-use crate::test_support::rules_of_sbml;
+use crate::test_support::{rules_of_sbml, rules_of_sbml_without_undeclared_units};
 
-/// The rules of `document` apart from the undeclared-unit family (`20511`, `20512`, `20513`,
-/// `20518`, `20616`, `20702`, `21174`): the fixtures are verbatim copies of the specification's
-/// examples, which leave units implicit, so the `complete()` profile reports those modelling
-/// warnings on them. These tests pin the `dyn` reports, and the family is pinned by its own
-/// tests in `crate::core::validation::undeclared_units`.
+/// The rules of `document` apart from the undeclared-unit family: the fixtures are verbatim
+/// copies of the specification's examples, which leave units implicit, so the `complete()`
+/// profile reports those modelling warnings on them. These tests pin the `dyn` reports, and
+/// the family is pinned by its own tests in `crate::core::validation::undeclared_units`.
 fn dyn_rules(document: &Sbml) -> BTreeSet<String> {
-    rules_of_sbml(document)
-        .into_iter()
-        .filter(|rule| {
-            ![
-                "20511", "20512", "20513", "20518", "20616", "20702", "21174",
-            ]
-            .contains(&rule.as_str())
-        })
-        .collect()
+    rules_of_sbml_without_undeclared_units(document)
 }
 
 /// The four documents, and the one report the specification's own copy of the second one deserves.

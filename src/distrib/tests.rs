@@ -24,7 +24,7 @@ fn fixture(name: &str) -> Sbml {
         .unwrap_or_else(|error| panic!("The fixture {name} is a readable document: {error}"))
 }
 
-use crate::test_support::rules_of_sbml;
+use crate::test_support::{rules_of_sbml, rules_of_sbml_without_undeclared_units};
 
 /// Every fixture validates without a report of a specification rule.
 ///
@@ -238,15 +238,7 @@ fn the_declared_but_unused_fixtures_carry_no_package_data() {
         // Apart from the undeclared-unit family: these external fixtures leave units implicit,
         // so the `complete()` profile reports those modelling warnings on them. The point of
         // the test is that no *package* report (and no other core report) appears.
-        let other: BTreeSet<String> = rules_of_sbml(&document)
-            .into_iter()
-            .filter(|rule| {
-                ![
-                    "20511", "20512", "20513", "20518", "20616", "20702", "21174",
-                ]
-                .contains(&rule.as_str())
-            })
-            .collect();
+        let other = rules_of_sbml_without_undeclared_units(&document);
         assert!(other.is_empty(), "{name}: {other:?}");
     }
 }

@@ -21,10 +21,8 @@
 //! answer is the written attribute and nothing concluded from it - an attribute that is present
 //! with a value that is malformed, that names no unit definition, or that the unit algebra cannot
 //! expand is *set* for this family: the rules of `10311` and `10313` own a malformed or dangling
-//! reference, and a check may assume only what another rule already reports (task brief 3.5).
-//! A dangling unit reference is *set* for this family, so it suppresses a report of this
-//! family (rules 10311/10313 own the dangling reference itself): the rule text speaks of
-//! the attribute *not being set*, and nothing else.
+//! reference, and a check may assume only what another rule already reports. The rule text
+//! speaks of the attribute *not being set*, and nothing else.
 //!
 //! # The inheritance step
 //!
@@ -42,7 +40,7 @@
 //! value is a double: the check compares it to 1, 2 and 3 after the conversion the document's own
 //! value admits (`"1"`, `"1.0"` and `"1e0"` are the same compartment). A value that is not a
 //! double at all leaves the value to rule `20514`, which owns the attribute's type, and this
-//! family stays silent (task brief 3.4). A value that is a double but none of 1, 2 or 3 - `0`,
+//! family stays silent. A value that is a double but none of 1, 2 or 3 - `0`,
 //! `4`, `3.5` - selects no rule of the family: the suite's `20518-pass-00-03-sev1-l3v1` is a
 //! compartment with `spatialDimensions="3.5"` and no units that must not report, and libSBML
 //! agrees on every such shape tried.
@@ -56,8 +54,8 @@
 //!
 //! libSBML reports no `21174` on any document tried, including a valid Level 3 Version 2 one with
 //! a unitless local parameter; the suite has no document of the rule. The specification text
-//! states the rule and decides (task brief 3.6): the check implements the text, and the doc
-//! comment of the check names the disagreement.
+//! states the rule and decides: the check implements the text, and the doc comment of the
+//! check names the disagreement.
 //!
 //! # Profiles and the corpus comparison
 //!
@@ -133,7 +131,7 @@ fn apply_compartment_rules(
     for compartment in compartments.as_vec() {
         check.tick()?;
         // An attribute that is present is *set*, whatever its value: rules 10311 and 10313 own a
-        // malformed or dangling unit reference (task brief 3.5).
+        // malformed or dangling unit reference.
         if compartment.units().is_set() {
             continue;
         }
@@ -244,8 +242,8 @@ fn apply_parameter_rule(
 /// other attribute stands in for it. The report sits on the local parameter.
 ///
 /// libSBML reports no rule of this id on any document tried, the suite holds no document of it,
-/// and the specification text states the rule - the text decides (task brief 3.6), and this check
-/// implements the text.
+/// and the specification text states the rule - the text decides, and this check implements
+/// the text.
 ///
 /// # Errors
 ///
@@ -287,12 +285,8 @@ fn apply_local_parameter_rule(
 #[cfg(test)]
 mod tests {
     use crate::test_support::rules_of;
+    use crate::validation::profile::RECOMMENDED_EXCLUDED_RULES as FAMILY;
     use crate::{Sbml, ValidationProfile};
-
-    /// The seven ids of the family, for the silence assertions.
-    const FAMILY: [&str; 7] = [
-        "20511", "20512", "20513", "20518", "20616", "20702", "21174",
-    ];
 
     /// A Level 3 document of the given version whose `<model>` carries `body` and the
     /// model-level attributes `model_attributes`.

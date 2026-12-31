@@ -70,8 +70,8 @@ pub(crate) fn zero_dimensional_compartment_ids(model: &Model) -> BTreeSet<String
 /// The family is stated by the Level 2 appendices (Version 2 and up) and by the Version 1 prose,
 /// and it is silent at Level 3: the `outside` attribute does not exist there, and the
 /// `spatialDimensions` implications of the Level 3 texts belong to other rules (`20511` to
-/// `20513`, `20518`, the undeclared-unit family; `20604`). The function gates itself to Level 2 and, per rule, to
-/// the versions whose text states it:
+/// `20513`, `20518`, the undeclared-unit family; `20604`). The function gates itself to
+/// Level 2 and, per rule, to the versions whose text states it:
 ///
 ///  * `20501`, `20503`, `20504`: the Version 1 prose states all three (the `size` field "must not
 ///    be present if the spatialDimensions field is 0"; the `constant` field "must default to or be
