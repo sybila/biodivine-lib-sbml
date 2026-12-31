@@ -51,8 +51,8 @@
 //! [`XmlWrapper::xml_element`] is the canonical surface of element
 //! data. Then [`XmlProperty`] and [`XmlChild`] for the two
 //! accessor families, and [`XmlSubtype`] for the checked conversions between
-//! related object types. [`object_types`] is the public registry of every wrapper type —
-//! their declared identities and subtype relations as data — and [`most_specific_type`]
+//! related object types. [`object_types()`] is the public registry of every wrapper type —
+//! their declared identities and subtype relations as data — and [`most_specific_type()`]
 //! dispatches an element to the most specific type that accepts it. [`crate::core::SBase`]
 //! is the first typed object to read, and [`crate::extension`] is what an SBML package
 //! written outside this crate builds with these types.
