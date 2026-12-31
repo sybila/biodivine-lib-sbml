@@ -203,6 +203,69 @@ fn find_entry(class_name: &str, attribute: &str) -> Option<Entry> {
     references::find_entry(class_name, attribute).map(reference_entry)
 }
 
+/// Whether `value` conforms to the SId syntax.
+#[pyfunction]
+fn is_sid(value: &str) -> bool {
+    references::is_sid(value)
+}
+
+/// Whether `value` conforms to the UnitSId syntax.
+#[pyfunction]
+fn is_unit_sid(value: &str) -> bool {
+    references::is_unit_sid(value)
+}
+
+/// Whether `value` conforms to the XML 1.0 ID (SBML `ID`) syntax.
+#[pyfunction]
+fn is_xml_id(value: &str) -> bool {
+    references::is_xml_id(value)
+}
+
+/// Whether `value` conforms to the SBO term syntax.
+#[pyfunction]
+fn is_sbo_term(value: &str) -> bool {
+    references::is_sbo_term(value)
+}
+
+/// Whether `value` is a syntactically valid SBO term held by the bundled ontology.
+#[pyfunction]
+fn is_known_sbo_term(value: &str) -> bool {
+    references::is_known_sbo_term(value)
+}
+
+/// Whether `sid` is free in the model scope of `element`.
+#[pyfunction]
+fn is_sid_free(element: &PyElement, sid: &str) -> PyResult<bool> {
+    Ok(references::is_sid_free(&model_scope(element)?, sid))
+}
+
+/// Whether `unit_sid` is free in the unit space of the model scope of `element`.
+#[pyfunction]
+fn is_unit_sid_free(element: &PyElement, unit_sid: &str) -> PyResult<bool> {
+    Ok(references::is_unit_sid_free(
+        &model_scope(element)?,
+        unit_sid,
+    ))
+}
+
+/// Whether `metaid` is free in the document of the model scope of `element`.
+#[pyfunction]
+fn is_metaid_free(element: &PyElement, metaid: &str) -> PyResult<bool> {
+    Ok(references::is_metaid_free(&model_scope(element)?, metaid))
+}
+
+/// Proposes a free SId derived from `base` in the model scope of `element`.
+#[pyfunction]
+fn suggest_free_sid(element: &PyElement, base: &str) -> PyResult<String> {
+    Ok(references::suggest_free_sid(&model_scope(element)?, base).to_string())
+}
+
+/// Proposes a free unit identifier derived from `base` in the model scope of `element`.
+#[pyfunction]
+fn suggest_free_unit_sid(element: &PyElement, base: &str) -> PyResult<String> {
+    Ok(references::suggest_free_unit_sid(&model_scope(element)?, base).to_string())
+}
+
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("OPAQUE_MARKER", infix::OPAQUE_MARKER)?;
     module.add(
@@ -219,5 +282,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(rename_sid, module)?)?;
     module.add_function(wrap_pyfunction!(rename_metaid, module)?)?;
     module.add_function(wrap_pyfunction!(find_entry, module)?)?;
+    module.add_function(wrap_pyfunction!(is_sid, module)?)?;
+    module.add_function(wrap_pyfunction!(is_unit_sid, module)?)?;
+    module.add_function(wrap_pyfunction!(is_xml_id, module)?)?;
+    module.add_function(wrap_pyfunction!(is_sbo_term, module)?)?;
+    module.add_function(wrap_pyfunction!(is_known_sbo_term, module)?)?;
+    module.add_function(wrap_pyfunction!(is_sid_free, module)?)?;
+    module.add_function(wrap_pyfunction!(is_unit_sid_free, module)?)?;
+    module.add_function(wrap_pyfunction!(is_metaid_free, module)?)?;
+    module.add_function(wrap_pyfunction!(suggest_free_sid, module)?)?;
+    module.add_function(wrap_pyfunction!(suggest_free_unit_sid, module)?)?;
     Ok(())
 }

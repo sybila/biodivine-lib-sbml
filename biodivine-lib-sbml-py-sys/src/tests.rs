@@ -2057,3 +2057,102 @@ fn the_issue_element_is_the_locator_and_the_docstring_says_so() {
         );
     });
 }
+
+#[test]
+fn the_identifier_predicates_and_free_checks_run_through_the_bindings() {
+    Python::attach(|py| {
+        let module = module(py);
+        // The syntax predicates are module functions over plain strings.
+        let call = |name: &str, value: &str| -> bool {
+            module
+                .getattr(name)
+                .unwrap()
+                .call1((value,))
+                .unwrap()
+                .extract()
+                .unwrap()
+        };
+        assert!(call("is_sid", "species_7"));
+        assert!(!call("is_sid", "7species"));
+        assert!(call("is_unit_sid", "per_second"));
+        assert!(!call("is_unit_sid", "per-second"));
+        assert!(call("is_xml_id", "meta-1"));
+        assert!(!call("is_xml_id", "1meta"));
+        assert!(call("is_sbo_term", "SBO:0000241"));
+        assert!(!call("is_sbo_term", "SBO:241"));
+        assert!(call("is_known_sbo_term", "SBO:0000241"));
+        assert!(!call("is_known_sbo_term", "SBO:9999999"));
+
+        let source = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+            <model id="m">
+                <listOfUnitDefinitions><unitDefinition id="per_second"/></listOfUnitDefinitions>
+                <listOfCompartments>
+                    <compartment id="c" constant="true"/>
+                    <compartment id="c_2" constant="true"/>
+                </listOfCompartments>
+            </model>
+        </sbml>"#;
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_str", (source,))
+            .unwrap();
+        let model_element = document
+            .getattr("model")
+            .unwrap()
+            .getattr("element")
+            .unwrap();
+        let call_scoped = |name: &str, value: &str| -> bool {
+            module
+                .getattr(name)
+                .unwrap()
+                .call1((&model_element, value))
+                .unwrap()
+                .extract()
+                .unwrap()
+        };
+        assert!(!call_scoped("is_sid_free", "c"));
+        assert!(
+            call_scoped("is_sid_free", "per_second"),
+            "a unit id is not an SId"
+        );
+        assert!(!call_scoped("is_unit_sid_free", "per_second"));
+        assert!(
+            !call_scoped("is_unit_sid_free", "second"),
+            "a predefined unit is reserved"
+        );
+        assert!(
+            call_scoped("is_unit_sid_free", "c"),
+            "an SId is not a unit id"
+        );
+        assert!(call_scoped("is_metaid_free", "fresh-meta"));
+        assert!(!call_scoped("is_metaid_free", "1bad"));
+        let suggested: String = module
+            .getattr("suggest_free_sid")
+            .unwrap()
+            .call1((&model_element, "c"))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(suggested, "c_3");
+        let suggested_unit: String = module
+            .getattr("suggest_free_unit_sid")
+            .unwrap()
+            .call1((&model_element, "per_second"))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(suggested_unit, "per_second_2");
+        // A non-model element is refused, as the other scoped editing functions refuse it.
+        let compartment_element = model_element
+            .call_method1("child_elements", ())
+            .unwrap()
+            .get_item(0)
+            .unwrap();
+        assert!(module
+            .getattr("is_sid_free")
+            .unwrap()
+            .call1((&compartment_element, "x"))
+            .is_err());
+    });
+}

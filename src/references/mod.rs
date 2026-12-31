@@ -24,6 +24,15 @@
 //!    document-wide.
 //!  * [`crate::references::rename::rename_sid`] and [`crate::references::rename::rename_metaid`] - the rename: change a declaration and every
 //!    reference to it in one call, or none of them.
+//!  * [`crate::references::identifiers`] - the identifier syntax and use: [`crate::references::is_sid`],
+//!    [`crate::references::is_unit_sid`], [`crate::references::is_xml_id`] and
+//!    [`crate::references::is_sbo_term`] (plus [`crate::references::is_known_sbo_term`]) for the
+//!    syntax of a value, and [`crate::references::is_sid_free`], [`crate::references::is_unit_sid_free`]
+//!    and [`crate::references::is_metaid_free`] for whether a value is already taken in a model
+//!    (or a `comp` model definition), with [`crate::references::suggest_free_sid`] proposing a
+//!    free identifier from a base name. The taken checks use the rename's identifier-space
+//!    classification, so a unit definition, a local parameter and a `comp` port do not make an
+//!    `SId` taken.
 //!
 //! # How the table was reconciled with the validator
 //!
@@ -151,10 +160,15 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+pub mod identifiers;
 pub mod rename;
 pub mod scan;
 pub mod table;
 
+pub use identifiers::{
+    is_known_sbo_term, is_metaid_free, is_sbo_term, is_sid, is_sid_free, is_unit_sid,
+    is_unit_sid_free, is_xml_id, suggest_free_sid, suggest_free_unit_sid,
+};
 pub use rename::{rename_metaid, rename_sid, RenameError, RenameSite, RenameSiteKind};
 pub use scan::{references_to, references_to_metaid, ReferenceSite, ReferenceSiteKind};
 pub use table::{find_entry, ReferenceBasis, ReferenceEntry, ReferenceKind, REFERENCE_TABLE};

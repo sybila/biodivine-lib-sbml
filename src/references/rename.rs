@@ -67,12 +67,9 @@ use std::fmt;
 
 use biodivine_lib_xml_dom::QualifiedName;
 
-use crate::constants::namespaces::is_core_namespace;
-use crate::core::reference::has_own_identifier_space;
 use crate::core::{BaseUnit, MetaId, Model, SId};
-use crate::references::scan::{
-    collect, is_local_parameter, is_shadowed, walk_document, Scope, Walked,
-};
+use crate::references::identifiers::{identifier_space, Space};
+use crate::references::scan::{collect, is_shadowed, walk_document, Scope, Walked};
 use crate::references::table::ReferenceKind;
 use crate::xml::XmlElement;
 
@@ -433,30 +430,6 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         site.element.element().set_attribute(name, new);
     }
     Ok(sites)
-}
-
-/// The identifier space an element's `id` belongs to, for an `SId` rename.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Space {
-    /// The model's `SId` namespace (rule `10301`).
-    SId,
-    /// The unit identifiers of the unit definitions (rules `10302`, `10311`).
-    Unit,
-    /// A space of its own: a local parameter's kinetic law, a `comp` port's port space.
-    Own,
-}
-
-/// The space the `id` of `element` declares an identifier in.
-fn identifier_space(element: &XmlElement) -> Space {
-    let is_unit_definition =
-        element.tag_name() == "unitDefinition" && is_core_namespace(&element.namespace_url());
-    if is_unit_definition {
-        Space::Unit
-    } else if is_local_parameter(element) || has_own_identifier_space(element) {
-        Space::Own
-    } else {
-        Space::SId
-    }
 }
 
 /// The namespace URL a qualified attribute name is written in, or `None` when it is in no

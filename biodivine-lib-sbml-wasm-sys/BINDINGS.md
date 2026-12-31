@@ -140,10 +140,21 @@ module (spec section 6.2). They call `references_to` / `references_to_metaid` /
 ships no wasm objects to the UI (spec section 4.4), and an exported class does not
 implement `JsCast`, so a class instance could not ride inside a plain object anyway.
 
+The identifier checks of the library's `references::identifiers` module sit beside
+them: the module-level syntax predicates `isSid`, `isUnitSid`, `isXmlId`, `isSboTerm`
+and `isKnownSboTerm` (plain functions over strings, no document needed), and the
+`SbmlDocument` free checks `isSidFree`, `isUnitSidFree` and `isMetaidFree` with the
+suggestions `suggestFreeSid` and `suggestFreeUnitSid` — each with an `*In` scoped
+variant for a model definition. The free checks keep the `SId`, unit and `metaid`
+spaces apart the way the rename does (a unit definition, a local parameter or a
+`comp` port does not make an `SId` taken; a predefined unit name is taken as a unit
+identifier without a declaration), and a syntactically invalid value is never free.
+
 The `SId` pair works in the document's `<model>`. A `<comp:modelDefinition>` is a model
-of its own, with its own `SId` namespace, so `referencesToIn(scope, sid)` and
-`renameSidIn(scope, old, new)` take the model or model-definition element to work in;
-the `comp` chain references are listed wherever they sit, and a `metaid` is
+of its own, with its own `SId` namespace, so `referencesToIn(scope, sid)`,
+`renameSidIn(scope, old, new)`, `isSidFreeIn(scope, sid)` and
+`suggestFreeSidIn(scope, base)` take the model or model-definition element to work
+in; the `comp` chain references are listed wherever they sit, and a `metaid` is
 document-wide. A `ci` that a local parameter or a `lambda`'s bound variable shadows is
 not a site, and a rename one of them would capture is refused (`alreadyTaken`).
 
@@ -215,17 +226,14 @@ lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports retur
   },
   "attributes": [
     { "name": "compartment", "js": "compartment", "type": "SIdRef", "required": true,
-      "package": "core", "namespace": null, "refKind": "SId",
-      "refTargets": ["Compartment"], "refTargetPackage": "" }  // a reference attribute
-                                    // (task A4): the table row's targets, resolved to
-                                    // manifest class names; written unprefixed
+      "package": "core", "refKind": "SId", "refTargets": ["Compartment"],
+      "refTargetPackage": "" }   // a reference attribute (task A4): the table row's
+                                    // targets, resolved to manifest class names
     { "name": "speciesType", "js": "speciesType", "type": "SIdRef", "required": false,
-      "package": "multi", "namespace": "multi", "refKind": "SId",
-      "refTargets": ["SpeciesType"], "refTargetPackage": "multi" }  // the origin: this
-                                    // attribute comes from the multi package, and is
-                                    // written `multi:speciesType`
+      "package": "multi", "refKind": "SId", "refTargets": ["SpeciesType"],
+      "refTargetPackage": "multi" }  // the origin: this attribute comes from the multi
     { "name": "initialAmount", "js": "initialAmount", "type": "double", "required": false,
-      "package": "core", "namespace": null }  // a plain value: no refKind, no refTargets
+      "package": "core" }         // a plain value: no refKind, no refTargets
     // an enumeration: { "type": { "type": "enum", "name": "Sign", "values": ["…"] } }
   ],
   "children": [ { "name": "kineticLaw", "class": "KineticLaw", "package": "core",
@@ -254,17 +262,6 @@ The conventions the workbench manifest consumers must honour:
   plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a
   consumer gates only the SBML names on package declarations and shows `mathml` members
   unconditionally.
-* **An attribute's `namespace` is the prefix it is written with**, read from the same
-  `NS_*` constant as its `package` — but stated, not derived from it. It is the package
-  prefix for a package attribute (`"multi"` for `speciesType`, written
-  `multi:speciesType` even when `name` is the bare local name), and `null` for an
-  attribute written unprefixed, in no namespace: every core attribute (including a core
-  attribute of a package view, whose `package` is the view's module) and every MathML
-  attribute. The one attribute whose namespace is neither its package nor `null` is the
-  MathML `cn`'s `units`: package `mathml`, namespace `"sbml"`, written `sbml:units` in
-  the SBML core namespace. `xsi:type` states `"xsi"` (its name already carries the
-  prefix). To write an attribute, take the local name (the part of `name` after the `:`
-  when `name` is prefixed) and prefix it with `namespace` when that is not `null`.
 * **Reference attributes are marked from the library's reference table** (task A4). An
   attribute whose (element tag, attribute name) pair is a row of the library's
   `references` table (spec section 6.2) carries a `refKind` — `"SId"`, `"UnitSId"` or
@@ -326,15 +323,15 @@ with a reason, not a silent gap.
 
 | task | members | what arrives |
 | --- | --- | --- |
-| **C4** | 289 | the editing work: constructors, create/delete, the document handle. A constructor takes the `Document` handle and validates its identifier arguments; the document-handle plumbing and the create/delete dialogs arrive with the editing work (workbench spec, section 9.1 task C4). Lists, getters and the generic element wrapper cover the read-only viewer without it. The `XmlDefault::default(document)` constructor is the constructor family above: it needs the same document-handle plumbing. The container accessor: the document handle is `SbmlDocument`, and a per-class accessor adds nothing until the editing work (C4) needs it on every class. The lookups (`find_by_sid` and friends) take or return handles the editing work wires; the viewer reaches every object through the lists and the children. |
+| **C4** | 286 | the editing work: constructors, create/delete, the document handle. A constructor takes the `Document` handle and validates its identifier arguments; the document-handle plumbing and the create/delete dialogs arrive with the editing work (workbench spec, section 9.1 task C4). Lists, getters and the generic element wrapper cover the read-only viewer without it. The `XmlDefault::default(document)` constructor is the constructor family above: it needs the same document-handle plumbing. The container accessor: the document handle is `SbmlDocument`, and a per-class accessor adds nothing until the editing work (C4) needs it on every class. The lookups (`find_by_sid` and friends) take or return handles the editing work wires; the viewer reaches every object through the lists and the children. |
 | **none** | 2 | no task planned; the member is recorded here so the gap is visible. The cast returns the `RuleTypes` Rust enum (a sum of the three rule wrappers and an `Other` arm), which has no JavaScript value of its own yet. The workbench reaches the same answer through the dispatch: `typed()` on a `<rateRule>` element answers the `RateRule` class. Binding `RuleTypes` as a tagged value is only worth it when a consumer asks for it. The convenience getter panics on a malformed `type` attribute (its own documentation says so), and the no-panic rule of section 5.1 forbids exposing it. The safe form is the `type` property, which the generator already expresses with the checked semantics; a caller that wants the missing-means-real default applies it (`?? "real"`). |
 
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **7531 items**, of which **3435 are bound**.
+layer's rules: **7533 items**, of which **3441 are bound**.
 The generated layer covers the **108** wrapper types with **2597**
-member groups and **58** list classes; **291** bound members of
+member groups and **58** list classes; **288** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special
 classes (`Sbml`, `SbmlIssue`, `RuleSet`, `MathNode`, ...) are bound by the Python rules
 and are covered by the hand-written classes named above, not by the generator.
