@@ -11,7 +11,10 @@ fn every_fixture_reports_exactly_its_rules() {
     for (name, expected) in [
         ("test_qual_20308", &["qual-20308"][..]),
         ("test_qual_20309", &["qual-20309"][..]),
-        ("test_qual_20310", &["qual-20608", "qual-20310"][..]),
+        // The constant species this fixture exists for is the subject of an Output: the fault is
+        // reported once, under qual-20608, the Output's rule. Rule qual-20310 states the same
+        // fault from the species side and is not emitted (see the qual module page).
+        ("test_qual_20310", &["qual-20608"][..]),
         ("test_qual_20409", &["qual-20409"][..]),
         ("test_qual_20409_b", &["qual-20409"][..]),
         ("test_qual_20508", &["qual-20508"][..]),
@@ -20,7 +23,7 @@ fn every_fixture_reports_exactly_its_rules() {
         // the fixture stays as it is copied, and the expected list states both reports.
         ("test_qual_20509", &["qual-20311", "qual-20509"][..]),
         ("test_qual_20607", &["qual-20607"][..]),
-        ("test_qual_20608", &["qual-20608", "qual-20310"][..]),
+        ("test_qual_20608", &["qual-20608"][..]),
         ("test_qual_20609", &["qual-20609"][..]),
     ] {
         let path = format!("test-inputs/test-qual/{name}.xml");

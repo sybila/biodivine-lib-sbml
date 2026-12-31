@@ -12,7 +12,7 @@ use crate::core::{
 use crate::groups::Group;
 use crate::layout::Layout;
 use crate::multi::SpeciesType;
-use crate::qual::{get_outputs_from_transition, QualOutput, QualitativeSpecies, Transition};
+use crate::qual::{QualitativeSpecies, Transition};
 use crate::xml::{
     Document, OptionalSbmlChild, OptionalSbmlProperty, OptionalXmlChild, RequiredSbmlProperty,
     XmlDefault, XmlElement, XmlList, XmlProperty, XmlSupertype, XmlWrapper,
@@ -630,22 +630,5 @@ impl Model {
         } else {
             None
         }
-    }
-
-    /// The outputs of every transition of the model, in the order the transitions are read.
-    ///
-    /// The list is what rule `qual-20310` compares a qualitative species against, and it is read
-    /// once for each species, so the transitions are walked through [`XmlList::iter`], which reads
-    /// the children of the list once. A position-by-position walk
-    /// (`for i in 0..len { list.get(i) }`) would re-read the whole list for every position and
-    /// make the rule quadratic in the number of transitions.
-    pub(crate) fn get_all_transition_outputs(&self) -> Vec<QualOutput> {
-        let Some(transitions) = self.transitions().get() else {
-            return Vec::new();
-        };
-        transitions
-            .iter()
-            .flat_map(get_outputs_from_transition)
-            .collect()
     }
 }

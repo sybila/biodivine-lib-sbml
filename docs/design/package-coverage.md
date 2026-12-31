@@ -62,7 +62,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [groups](#package-groups) | yes | 32 | 27 | 27 | 0 | 5 | module page |
 | [layout](#package-layout) | yes | 145 | 140 | 132 | 0 | 5 | rule table |
 | [multi](#package-multi) | yes | 156 | 147 | 147 | 0 | 9 | module page |
-| [qual](#package-qual) | yes | 72 | 64 | 61 | 0 | 8 | rule table |
+| [qual](#package-qual) | yes | 72 | 63 | 61 | 1 | 8 | rule table |
 | [render](#package-render) | no, out of scope | 238 | 0 | 0 | 0 | 238 | lint |
 | [req](#package-req) | yes | 17 | 13 | 13 | 0 | 4 | module page |
 | [spatial](#package-spatial) | no, out of scope | 336 | 0 | 0 | 0 | 336 | lint |
@@ -331,7 +331,10 @@ package-attribute table per container and per class (`qual-20205`, `qual-20206`,
 of them: a stray core attribute on a `qualitativeSpecies` is `qual-20301` and a stray Qualitative
 Models one is `qual-20303`, and the same pair exists for a `transition` (`qual-20401`/`-20403`), an
 `input` (`qual-20501`/`-20503`), an `output` (`qual-20601`/`-20603`), a `defaultTerm`
-(`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). The 8
+(`qual-20701`/`-20703`) and a `functionTerm` (`qual-20801`/`-20803`). One more, `qual-20310`, is
+checked as `qual-20608`: the two rules state the same fault - a constant species as the subject
+of an Output - from the species side and the Output side, so the Output's rule reports it and
+the species-side id is not emitted. The 8
 that are not reported are, in decreasing size, the four `xs:string` value rules of `qual:name` that no
 XML text can violate, the two
 rules that need the logical model the transitions define (`qual-20413`, `qual-20414`, the level

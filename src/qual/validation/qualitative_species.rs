@@ -1,10 +1,10 @@
 use crate::cancellation::CancellationCheck;
 use crate::core::validation::sbase::validate_sbase;
 use crate::core::validation::SbmlValidable;
-use crate::core::{MetaId, Model, SId};
+use crate::core::{MetaId, SId};
 use crate::qual::QualitativeSpecies;
 use crate::validation::check_reference;
-use crate::xml::{XmlProperty, XmlWrapper};
+use crate::xml::XmlProperty;
 use crate::SbmlIssue;
 use crate::SbmlResult;
 use std::collections::HashSet;
@@ -26,7 +26,10 @@ impl SbmlValidable for QualitativeSpecies {
             apply_rule_qual_20308(self, issues, compartment);
         }
         apply_rule_qual_20309(self, issues);
-        apply_rule_qual_20310(self, issues);
+        // Rule qual-20310 (a constant species cannot be the subject of an Output) is not
+        // checked here: the Output that refers to the species reports the same fault under
+        // qual-20608, and a second report from this element would name one fault twice. See
+        // the qual module page for the adjudication.
         Ok(())
     }
 }
@@ -61,36 +64,5 @@ fn apply_rule_qual_20309(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssu
         let message =
             "Value of attribute [initialLevel] can not be greater than value of attribute [maxLevel]!";
         issues.push(SbmlIssue::new("qual-20309", element, message));
-    }
-}
-
-fn apply_rule_qual_20310(element: &QualitativeSpecies, issues: &mut Vec<SbmlIssue>) {
-    // The outputs are collected only for a species the rule is about: a species that is not
-    // constant, or whose id is not readable, has nothing the walk below could report.
-    let Some(id) = XmlProperty::get_checked(&element.id()).ok().flatten() else {
-        return;
-    };
-    let is_constant = XmlProperty::get_checked(&element.constant())
-        .ok()
-        .flatten()
-        .unwrap_or(false);
-    if !is_constant {
-        return;
-    }
-
-    let Some(model) = Model::for_child_element(element.xml_element()) else {
-        // The rule asks about the outputs of the enclosing model's transitions; a species the
-        // model does not contain has none. (The walk only reaches a species inside a model, so
-        // this is the not-validated report's object, not a live path.)
-        return;
-    };
-    for output in model.get_all_transition_outputs() {
-        let target = XmlProperty::get_checked(&output.qualitative_species())
-            .ok()
-            .flatten();
-        if target.as_ref() == Some(&id) {
-            let message = "The [constant] attribute of this qualitativeSpecies is set to true, so it can not be the subject of an output of a transition!".to_string();
-            issues.push(SbmlIssue::new("qual-20310", element.xml_element(), message));
-        }
     }
 }

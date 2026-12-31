@@ -77,7 +77,20 @@
 //! ## Rule coverage
 //!
 //! Which of the package's rules this crate reports, and which it does not, is [the package's row on
-//! the coverage page](crate::documentation::package_coverage#package-qual).
+//! the coverage page](crate::documentation::package_coverage#package-qual). One rule is reported
+//! under the id of another: `qual-20310` is checked as `qual-20608`.
+//!
+//! `qual-20310` ("A QualitativeSpecies with attribute `qual:constant` set to `true` can only be
+//! referred to by an Input. It cannot be the subject of an Output in a Transition") and
+//! `qual-20608` ("The QualitativeSpecies referred to by the attribute `qual:qualitativeSpecies` in
+//! an Output object must have the value of its `qual:constant` attribute set to `false`") state the
+//! same fault from opposite sides: a constant species as an Output's subject. The Output's check
+//! reports it, once per Output, so a species-side check of the same fault would report one fault
+//! twice - the suite and libSBML report only `qual-20608` on such a document, and the suite holds
+//! no document of `qual-20310` of its own. The coverage page counts the rule as checked elsewhere.
+//! An Output whose typed view is unusable is not validated at all by the walk guard (it is
+//! reported as `not-validated`), and the species-side check no longer leaks through that guard for
+//! this one rule.
 //!
 //! The formula of a function term is checked by the same core formula rules as every other formula: the
 //! term hands its `math` child to the validation walk, so identifier resolution and arity apply to it.
