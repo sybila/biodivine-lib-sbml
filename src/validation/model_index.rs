@@ -75,6 +75,18 @@
 //! document and a document edited between two calls is indexed again by the next one (task brief
 //! 3.3). A check asked outside the walk - a unit test, or a caller of the future - gets an index
 //! built for that call alone.
+//!
+//! The `rateOf` rules 10224 and 10225 ask two further questions of the model for every formula
+//! that names a `rateOf` target: is the identifier a variable of an `assignmentRule`, or a `ci`
+//! of an `algebraicRule`, and - for the constant question 10224 puts on the target and the
+//! species-and-compartment question 10225 puts on it - what the first object of the relevant
+//! class says. They used to rebuild both rule lists, and re-scan the compartments, parameters,
+//! species and reactions, for every formula, which made Level 3 Version 2 validation (where
+//! `rateOf` exists) quadratic in the number of rules. The index answers all of them from the
+//! sets and maps built once in [`ModelIndex::of_model`], preserving the reach of the lists they
+//! replace: an `assignmentRule` whose `variable` does not read as an `SId` is in neither, a `ci`
+//! under a `rateOf` apply is not an algebraic-rule variable, and a missing or malformed
+//! `constant` reads as constant for 10224, exactly as the per-formula scans read it.
 
 #[cfg(test)]
 use std::cell::Cell;
@@ -83,8 +95,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 use crate::constants::namespaces::is_core_namespace;
-use crate::core::{BaseUnit, Model, SBase};
-use crate::xml::{OptionalXmlChild, XmlElement, XmlWrapper};
+use crate::core::{AlgebraicRule, AssignmentRule, BaseUnit, Model, Rule, SBase, SId};
+use crate::xml::{
+    OptionalXmlChild, RequiredSbmlProperty, XmlElement, XmlProperty, XmlSupertype, XmlWrapper,
+};
 
 /// The class of an object of the model, as the object model names it.
 ///
@@ -149,6 +163,19 @@ pub(crate) struct ModelObject {
     pub(crate) constant: Option<bool>,
 }
 
+/// The two attributes of a species that rule 10225 reads, as checked reads of the first
+/// `<species>` carrying the identifier: `Some(false)` for `hasOnlySubstanceUnits` and
+/// `Some(id)` for `compartment` are the only readings the rule acts on, and a missing or
+/// malformed attribute reads as `None`, which is the reading the per-formula scan of
+/// `find_species` gave (the type check reports the attribute, and the rule stays silent).
+#[derive(Debug, Clone)]
+pub(crate) struct SpeciesInfo {
+    /// The checked `hasOnlySubstanceUnits` attribute of the first species of the identifier.
+    pub(crate) has_only_substance_units: Option<bool>,
+    /// The checked `compartment` attribute of the first species of the identifier.
+    pub(crate) compartment: Option<String>,
+}
+
 /// The identifiers, `metaid` values, unit definitions and parameters of the document's model.
 ///
 /// Built once per package pass by [`ModelIndex::of`]; every question a package rule asks about the
@@ -186,6 +213,28 @@ pub(crate) struct ModelIndex {
     /// set rules 10222 and 20806 read for every formula and initial assignment of the model
     /// ([`zero_dimensional_compartment_ids`](crate::core::validation::zero_dimensional_compartment_ids)).
     zero_dimensional_compartments: BTreeSet<String>,
+    /// The `variable` of every `<assignmentRule>` of the model whose value reads as an `SId`,
+    /// the set rules 10224, 10225 and 10306 ask about for every formula (and every event
+    /// assignment list) that names one. Built once, from the typed rule list, so a check
+    /// answers with a set lookup instead of rebuilding the list per formula.
+    assignment_rule_variables: BTreeSet<String>,
+    /// The `ci` values of every `<algebraicRule>` formula of the model that read as an `SId`,
+    /// excluding a `ci` that is the argument of a `rateOf` call: such a `ci` names the rate of
+    /// the symbol, not its value, so it does not determine the value of the symbol. The set
+    /// rules 10224 and 10225 ask about.
+    algebraic_rule_ci_variables: BTreeSet<String>,
+    /// Whether a `rateOf` target is a constant quantity, by identifier, for rule 10224: the
+    /// `constant` attribute of the first object of the precedence the per-formula scan used -
+    /// compartments, then parameters, then species, then the reactants and products of the
+    /// reactions in order - with a missing or malformed attribute reading as constant, and an
+    /// identifier no object carries absent (which rule 10224 also reads as constant).
+    rateof_target_constants: BTreeMap<String, bool>,
+    /// The first `<species>` of each identifier, with the attributes rule 10225 reads.
+    species_by_id: BTreeMap<String, SpeciesInfo>,
+    /// The checked `constant` attribute of the first `<compartment>` of each identifier, for
+    /// rule 10225: `Some(false)` is the only reading the rule acts on, and a missing or
+    /// malformed attribute reads as `None`.
+    compartment_constants: BTreeMap<String, Option<bool>>,
 }
 
 impl ModelIndex {
@@ -222,6 +271,11 @@ impl ModelIndex {
                 crate::core::validation::zero_dimensional_compartment_ids(&Model::from(
                     model.clone(),
                 )),
+            assignment_rule_variables: BTreeSet::new(),
+            algebraic_rule_ci_variables: BTreeSet::new(),
+            rateof_target_constants: BTreeMap::new(),
+            species_by_id: BTreeMap::new(),
+            compartment_constants: BTreeMap::new(),
         };
         // The walk leaves out the content of an `annotation` or a `notes`: a `parameter` written
         // there is payload, not a parameter of the model, and registering it would let it satisfy
@@ -278,6 +332,8 @@ impl ModelIndex {
         // and an object whose `id` does not read is left out.
         let model = Model::from(model.clone());
         collect_objects(&model, &mut result.objects);
+        collect_rule_variables(&model, &mut result);
+        collect_rateof_lookups(&model, &mut result);
         result
     }
 
@@ -291,6 +347,11 @@ impl ModelIndex {
             parameters: BTreeMap::new(),
             objects: BTreeMap::new(),
             zero_dimensional_compartments: BTreeSet::new(),
+            assignment_rule_variables: BTreeSet::new(),
+            algebraic_rule_ci_variables: BTreeSet::new(),
+            rateof_target_constants: BTreeMap::new(),
+            species_by_id: BTreeMap::new(),
+            compartment_constants: BTreeMap::new(),
         }
     }
 
@@ -392,6 +453,41 @@ impl ModelIndex {
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn object_constant(&self, name: &str) -> Option<Option<bool>> {
         self.objects.get(name).map(|object| object.constant)
+    }
+
+    /// Whether `name` is the `variable` of an `<assignmentRule>` of the model.
+    pub(crate) fn contains_assignment_rule_variable(&self, name: &str) -> bool {
+        self.assignment_rule_variables.contains(name)
+    }
+
+    /// Whether `name` is a `ci` of an `<algebraicRule>` formula of the model, other than the
+    /// argument of a `rateOf` call.
+    pub(crate) fn contains_algebraic_rule_ci_variable(&self, name: &str) -> bool {
+        self.algebraic_rule_ci_variables.contains(name)
+    }
+
+    /// Whether the `rateOf` target `name` is a constant quantity: the `constant` reading of
+    /// the first object of the precedence rule 10224 used, or `true` when no object of the
+    /// model carries the identifier - the reading the per-formula scan gave for a target it
+    /// did not find.
+    pub(crate) fn is_rateof_target_constant(&self, name: &str) -> bool {
+        self.rateof_target_constants
+            .get(name)
+            .copied()
+            .unwrap_or(true)
+    }
+
+    /// The first `<species>` of the identifier `name`, with the attributes rule 10225 reads,
+    /// or `None` when the model holds no species of that identifier.
+    pub(crate) fn species_by_id(&self, name: &str) -> Option<&SpeciesInfo> {
+        self.species_by_id.get(name)
+    }
+
+    /// The checked `constant` attribute of the first `<compartment>` of the identifier `name`:
+    /// the outer `None` is a compartment the model does not hold, the inner `None` a
+    /// compartment whose attribute is missing or malformed.
+    pub(crate) fn compartment_constant(&self, name: &str) -> Option<Option<bool>> {
+        self.compartment_constants.get(name).copied()
     }
 }
 
@@ -512,6 +608,173 @@ fn collect_objects(model: &Model, objects: &mut BTreeMap<String, ModelObject>) {
                 for parameter in law.local_parameter_elements() {
                     add_object_element(objects, &parameter, ObjectClass::LocalParameter);
                 }
+            }
+        }
+    }
+}
+
+/// The `definitionURL` of the `rateOf` csymbol, the same URL the math checks recognize a
+/// `rateOf` call by: a `ci` under such an `<apply>` is the rate of the symbol, not a value
+/// of it, so it is not an algebraic-rule variable.
+const RATE_OF_DEFINITION_URL: &str = "http://www.sbml.org/sbml/symbols/rateOf";
+
+/// Collect the rule variables rules 10224, 10225 and 10306 ask about, in one pass over the
+/// model's rule list.
+///
+/// The reach is the reach of the lists the checks rebuilt per formula: an `<assignmentRule>`
+/// whose `variable` does not read as an `SId` contributes nothing, and an `<algebraicRule>`
+/// contributes every `ci` of its formula that reads as an `SId`, except a `ci` whose parent
+/// is a `rateOf` `<apply>`. A rule of another kind, and an algebraic rule without a formula,
+/// contribute nothing.
+fn collect_rule_variables(model: &Model, index: &mut ModelIndex) {
+    let Some(rules) = model.rules().get() else {
+        return;
+    };
+    for rule in rules.iter() {
+        if let Some(rule) = rule.try_downcast::<AssignmentRule>() {
+            if let Some(variable) = XmlProperty::get_checked(&rule.variable()).ok().flatten() {
+                index
+                    .assignment_rule_variables
+                    .insert(variable.as_str().to_string());
+            }
+        }
+        if let Some(rule) = rule.try_downcast::<AlgebraicRule>() {
+            let Some(math) = rule.math().get() else {
+                continue;
+            };
+            for child in math.xml_element().recursive_child_elements() {
+                if child.tag_name() != "ci" {
+                    continue;
+                }
+                // A `ci` with no parent, or under a `rateOf` `<apply>`, is not a value
+                // determined by the algebraic rule: the first reading is the shape the
+                // recursive walk never produces, the second is the exclusion the rule
+                // lists always made.
+                let Some(parent) = child.parent() else {
+                    continue;
+                };
+                let is_rate_of_argument = parent.tag_name() == "apply"
+                    && parent
+                        .get_child_at(0)
+                        .map(|first| {
+                            first
+                                .get_attribute("definitionURL")
+                                .is_some_and(|url| url == RATE_OF_DEFINITION_URL)
+                        })
+                        .unwrap_or(false);
+                if is_rate_of_argument {
+                    continue;
+                }
+                if let Ok(id) = SId::try_from(child.interpreted_text()) {
+                    index
+                        .algebraic_rule_ci_variables
+                        .insert(id.as_str().to_string());
+                }
+            }
+        }
+    }
+}
+
+/// Record the `constant` reading of each item of one class for rule 10224, first object
+/// of an identifier winning, in the order the classes are collected.
+///
+/// A missing or malformed `constant` reads as constant, and an item whose `id` does not
+/// read is left out: both are the readings the per-formula scan of
+/// `is_rateof_target_constant` gave.
+fn record_rateof_target_constant<T: SBase>(
+    items: impl Iterator<Item = T>,
+    constants: &mut BTreeMap<String, bool>,
+    constant: impl Fn(&T) -> RequiredSbmlProperty<'_, bool>,
+) {
+    for item in items {
+        let Some(id) = XmlProperty::get_checked(&item.id()).ok().flatten() else {
+            continue;
+        };
+        let key = id.as_str().to_string();
+        if constants.contains_key(&key) {
+            continue;
+        }
+        constants.insert(
+            key,
+            XmlProperty::get_checked(&constant(&item))
+                .ok()
+                .flatten()
+                .unwrap_or(true),
+        );
+    }
+}
+
+/// Collect the lookups rules 10224 and 10225 put on a `rateOf` target: whether the target
+/// is constant, the first species of an identifier, and the `constant` of the first
+/// compartment of an identifier.
+///
+/// The constant map keeps the precedence of the per-formula scan - compartments, then
+/// parameters, then species, then the reactants and products of the reactions in order -
+/// because an identifier can be carried by objects of more than one class and the scan
+/// stopped at the first class that carried it.
+fn collect_rateof_lookups(model: &Model, index: &mut ModelIndex) {
+    if let Some(list) = model.compartments().get() {
+        record_rateof_target_constant(list.iter(), &mut index.rateof_target_constants, |item| {
+            item.constant()
+        });
+        for compartment in list.iter() {
+            let Some(id) = XmlProperty::get_checked(&compartment.id()).ok().flatten() else {
+                continue;
+            };
+            index
+                .compartment_constants
+                .entry(id.as_str().to_string())
+                .or_insert_with(|| {
+                    XmlProperty::get_checked(&compartment.constant())
+                        .ok()
+                        .flatten()
+                });
+        }
+    }
+    if let Some(list) = model.parameters().get() {
+        record_rateof_target_constant(list.iter(), &mut index.rateof_target_constants, |item| {
+            item.constant()
+        });
+    }
+    if let Some(list) = model.species().get() {
+        record_rateof_target_constant(list.iter(), &mut index.rateof_target_constants, |item| {
+            item.constant()
+        });
+        for species in list.iter() {
+            let Some(id) = XmlProperty::get_checked(&species.id()).ok().flatten() else {
+                continue;
+            };
+            index
+                .species_by_id
+                .entry(id.as_str().to_string())
+                .or_insert_with(|| SpeciesInfo {
+                    has_only_substance_units: XmlProperty::get_checked(
+                        &species.has_only_substance_units(),
+                    )
+                    .ok()
+                    .flatten(),
+                    compartment: XmlProperty::get_checked(&species.compartment())
+                        .ok()
+                        .flatten()
+                        .map(|id| id.as_str().to_string()),
+                });
+        }
+    }
+    if let Some(reactions) = model.reactions().get() {
+        for reaction in reactions.iter() {
+            if let Some(list) = reaction.reactants().get() {
+                record_rateof_target_constant(
+                    list.iter(),
+                    &mut index.rateof_target_constants,
+                    |item| item.constant(),
+                );
+            }
+            if let Some(list) = reaction.products().get() {
+                record_rateof_target_constant(
+                    list.iter(),
+                    &mut index.rateof_target_constants,
+                    |item| item.constant(),
+                );
             }
         }
     }
@@ -968,6 +1231,119 @@ mod tests {
         // value, not the typed identifier: the malformed `id` is in them.
         assert!(index.contains_sid("1 bad"));
         assert!(index.contains_core_id("1 bad"));
+    }
+
+    /// The rule variables the `rateOf` rules ask about are collected once, from the typed
+    /// rule list: an `assignmentRule` contributes its `variable` when it reads as an `SId`,
+    /// an `algebraicRule` contributes every `ci` of its formula except the argument of a
+    /// `rateOf` call, and a `rateRule` contributes neither.
+    #[test]
+    fn the_rule_variables_exclude_rate_of_arguments_and_malformed_identifiers() {
+        let index = index_of(&document(
+            r#"<listOfParameters>
+                 <parameter id="p" constant="false"/>
+                 <parameter id="q" constant="false"/>
+                 <parameter id="r" constant="false"/>
+               </listOfParameters>
+               <listOfRules>
+                 <assignmentRule variable="p">
+                   <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                 </assignmentRule>
+                 <assignmentRule variable="1 bad">
+                   <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                 </assignmentRule>
+                 <rateRule variable="q">
+                   <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+                 </rateRule>
+                 <algebraicRule>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML">
+                     <apply><plus/><ci>q</ci>
+                       <apply>
+                         <csymbol definitionURL="http://www.sbml.org/sbml/symbols/rateOf">r</csymbol>
+                         <ci>r</ci>
+                       </apply>
+                     </apply>
+                   </math>
+                 </algebraicRule>
+                 <algebraicRule>
+                   <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>1 bad</ci></math>
+                 </algebraicRule>
+               </listOfRules>"#,
+        ));
+        assert!(index.contains_assignment_rule_variable("p"));
+        assert!(
+            !index.contains_assignment_rule_variable("q"),
+            "a rateRule variable is not an assignment-rule variable"
+        );
+        assert!(
+            !index.contains_assignment_rule_variable("1 bad"),
+            "a variable that does not read as an SId is in neither list"
+        );
+        assert!(index.contains_algebraic_rule_ci_variable("q"));
+        assert!(
+            !index.contains_algebraic_rule_ci_variable("r"),
+            "the argument of a rateOf call does not determine the value of the symbol"
+        );
+        assert!(
+            !index.contains_algebraic_rule_ci_variable("1 bad"),
+            "a ci that does not read as an SId is left out"
+        );
+    }
+
+    /// The `rateOf` lookups keep the precedence of the per-formula scan: a compartment
+    /// carrying an identifier answers before a parameter of the same identifier, a
+    /// missing or malformed `constant` reads as constant, and an identifier no object
+    /// carries reads as constant too. The species and compartment maps keep the first
+    /// object of the identifier.
+    #[test]
+    fn the_rate_of_lookups_keep_the_scan_precedence() {
+        // A document of its own, not the `document` helper: the helper already carries a
+        // `listOfCompartments`, and the typed view reads the first list of each kind.
+        let index = index_of(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+               <sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+                 <model id="the_model">
+                   <listOfCompartments>
+                     <compartment id="x" constant="false"/>
+                     <compartment id="comp" constant="false"/>
+                   </listOfCompartments>
+                   <listOfParameters>
+                     <parameter id="x" constant="true"/>
+                     <parameter id="y" constant="maybe"/>
+                   </listOfParameters>
+                   <listOfSpecies>
+                     <species id="s" compartment="comp" hasOnlySubstanceUnits="false" constant="false"/>
+                   </listOfSpecies>
+                   <listOfReactions>
+                     <reaction id="rxn" reversible="false">
+                       <listOfReactants>
+                         <speciesReference id="ref" species="s" constant="false"/>
+                       </listOfReactants>
+                       <listOfProducts/>
+                     </reaction>
+                   </listOfReactions>
+                 </model>
+               </sbml>"#,
+        );
+        assert!(
+            !index.is_rateof_target_constant("x"),
+            "the compartment answers before the parameter of the same identifier"
+        );
+        assert!(
+            index.is_rateof_target_constant("y"),
+            "a malformed constant reads as constant"
+        );
+        assert!(!index.is_rateof_target_constant("s"));
+        assert!(!index.is_rateof_target_constant("ref"));
+        assert!(
+            index.is_rateof_target_constant("missing"),
+            "a target no object carries reads as constant"
+        );
+        let species = index.species_by_id("s").expect("the species is indexed");
+        assert_eq!(species.has_only_substance_units, Some(false));
+        assert_eq!(species.compartment.as_deref(), Some("comp"));
+        assert_eq!(index.compartment_constant("comp"), Some(Some(false)));
+        assert_eq!(index.compartment_constant("missing"), None);
     }
 
     /// Registering builds the index of one model and hands it to a lookup without building a
