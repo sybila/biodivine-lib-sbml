@@ -1600,6 +1600,107 @@ fn a_site_without_a_formula_answers_none() {
     // `None` (rule 20411), which is why its accessor returns a `MathNode`.
 }
 
+/// Every formula site takes a new formula from a `MathNode` and from infix text, replacing
+/// the formula it had (or creating the child when it had none), and a bad infix text
+/// leaves the previous formula in place.
+#[test]
+fn every_formula_site_takes_a_new_formula_from_a_node_and_from_infix() {
+    let document = Sbml::read_str(&document_without_formulas()).expect("A readable document.");
+    let model = document.model().get().expect("The document has a model.");
+    let handle = document.xml_element().document();
+
+    let kinetic_law = model
+        .reactions()
+        .get()
+        .unwrap()
+        .get(0)
+        .kinetic_law()
+        .get()
+        .unwrap();
+    kinetic_law.set_math_infix("k1 * S1").expect("a formula");
+    assert_eq!(
+        crate::math::infix::print(&kinetic_law.math_node().expect("the formula was written"))
+            .text(),
+        "k1 * S1"
+    );
+    kinetic_law.set_math(MathNode::ci(handle.clone(), "replaced"));
+    assert_eq!(
+        crate::math::infix::print(&kinetic_law.math_node().expect("the formula was replaced"))
+            .text(),
+        "replaced"
+    );
+    assert!(
+        kinetic_law.set_math_infix("k1 *").is_err(),
+        "a truncated formula does not parse"
+    );
+    assert_eq!(
+        crate::math::infix::print(
+            &kinetic_law
+                .math_node()
+                .expect("the formula survives a failed write")
+        )
+        .text(),
+        "replaced",
+        "a failed infix write keeps the previous formula"
+    );
+    assert_eq!(
+        kinetic_law
+            .math()
+            .get()
+            .unwrap()
+            .xml_element()
+            .namespace_url(),
+        "http://www.w3.org/1998/Math/MathML"
+    );
+
+    // The trait form of the same write, on a rule, and the required form, on a function term.
+    let rule = model.rules().get().unwrap().iter().next().expect("a rule");
+    rule.set_math_infix("x + 1").expect("a formula");
+    assert_eq!(
+        crate::math::infix::print(&rule.math_node().expect("the formula was written")).text(),
+        "x + 1"
+    );
+    // The required form, on a function term, from the probe that has one.
+    let with_formulas = Sbml::read_str(&document_with_formulas()).expect("A readable document.");
+    let model = with_formulas
+        .model()
+        .get()
+        .expect("The document has a model.");
+    let terms = model
+        .transitions()
+        .get()
+        .unwrap()
+        .get(0)
+        .function_terms()
+        .get();
+    let function_term = terms
+        .iter()
+        .find(|it| FunctionTerm::matches_element(it.xml_element()))
+        .map(|it| FunctionTerm::from(it.xml_element().clone()))
+        .expect("The probe has a function term.");
+    function_term
+        .set_math_infix("level + 1")
+        .expect("a formula");
+    assert_eq!(
+        crate::math::infix::print(&function_term.math_node()).text(),
+        "level + 1"
+    );
+}
+
+/// `Math::from_infix` builds a formula whose MathML declaration is on the `<math>`
+/// element, and reports a bad text without building anything.
+#[test]
+fn math_from_infix_builds_a_declared_formula() {
+    let document =
+        Document::parse_string("<?xml version=\"1.0\"?><probe/>").expect("A well-formed document.");
+    let formula = Math::from_infix(document.clone(), "2 * x").expect("a formula");
+    assert_eq!(
+        formula.to_string(),
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><apply><times/><cn type=\"integer\">2</cn><ci>x</ci></apply></math>"
+    );
+    assert!(Math::from_infix(document, "2 *").is_err());
+}
+
 // ---------------------------------------------------------------------------------------------
 // The typed layer against the documents of this repository
 // ---------------------------------------------------------------------------------------------

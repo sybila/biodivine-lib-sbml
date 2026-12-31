@@ -82,7 +82,7 @@ impl AbstractRule {
     }
 }
 
-crate::sbml_wasm_inherited!(AbstractRule, biodivine_lib_sbml::core::AbstractRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(AbstractRule, biodivine_lib_sbml::core::AbstractRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml rule_set_math rule_set_math_infix sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;algebraicRule&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -181,7 +181,7 @@ impl AlgebraicRule {
     }
 }
 
-crate::sbml_wasm_inherited!(AlgebraicRule, biodivine_lib_sbml::core::AlgebraicRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(AlgebraicRule, biodivine_lib_sbml::core::AlgebraicRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml rule_set_math_2 rule_set_math_infix sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;assignmentRule&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -297,7 +297,7 @@ impl AssignmentRule {
     }
 }
 
-crate::sbml_wasm_inherited!(AssignmentRule, biodivine_lib_sbml::core::AssignmentRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(AssignmentRule, biodivine_lib_sbml::core::AssignmentRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml rule_set_math_3 rule_set_math_infix sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;compartment&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -542,7 +542,7 @@ impl Compartment {
     }
 }
 
-crate::sbml_wasm_inherited!(Compartment, biodivine_lib_sbml::core::Compartment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Compartment, biodivine_lib_sbml::core::Compartment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;constraint&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -650,9 +650,40 @@ impl Constraint {
         crate::class_macro::child_clear(&self.this()?.message());
         Ok(())
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Constraint",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(Constraint, biodivine_lib_sbml::core::Constraint; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Constraint, biodivine_lib_sbml::core::Constraint; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;delay&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -739,9 +770,40 @@ impl Delay {
             .math_node()
             .map(crate::math::MathNode::from_rust))
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Delay",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(Delay, biodivine_lib_sbml::core::Delay; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Delay, biodivine_lib_sbml::core::Delay; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;event&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -972,7 +1034,7 @@ impl Event {
     }
 }
 
-crate::sbml_wasm_inherited!(Event, biodivine_lib_sbml::core::Event; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Event, biodivine_lib_sbml::core::Event; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;eventAssignment&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -1060,6 +1122,37 @@ impl EventAssignment {
             .map(crate::math::MathNode::from_rust))
     }
 
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "EventAssignment",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
+
     /// The variable attribute of this <eventAssignment> element.
     #[wasm_bindgen(js_name = getVariable)]
     pub fn get_variable(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1078,7 +1171,7 @@ impl EventAssignment {
     }
 }
 
-crate::sbml_wasm_inherited!(EventAssignment, biodivine_lib_sbml::core::EventAssignment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(EventAssignment, biodivine_lib_sbml::core::EventAssignment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;functionDefinition&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -1225,9 +1318,40 @@ impl FunctionDefinition {
             .math_node()
             .map(crate::math::MathNode::from_rust))
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "FunctionDefinition",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(FunctionDefinition, biodivine_lib_sbml::core::FunctionDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FunctionDefinition, biodivine_lib_sbml::core::FunctionDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;initialAssignment&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -1315,6 +1439,37 @@ impl InitialAssignment {
             .map(crate::math::MathNode::from_rust))
     }
 
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "InitialAssignment",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
+
     /// The symbol attribute of this <initialAssignment> element.
     #[wasm_bindgen(js_name = getSymbol)]
     pub fn get_symbol(&self) -> Result<wasm_bindgen::JsValue, ValueFailure> {
@@ -1333,7 +1488,7 @@ impl InitialAssignment {
     }
 }
 
-crate::sbml_wasm_inherited!(InitialAssignment, biodivine_lib_sbml::core::InitialAssignment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(InitialAssignment, biodivine_lib_sbml::core::InitialAssignment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;kineticLaw&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -1442,9 +1597,40 @@ impl KineticLaw {
             .math_node()
             .map(crate::math::MathNode::from_rust))
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "KineticLaw",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(KineticLaw, biodivine_lib_sbml::core::KineticLaw; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(KineticLaw, biodivine_lib_sbml::core::KineticLaw; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;localParameter&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -1543,7 +1729,7 @@ impl LocalParameter {
     }
 }
 
-crate::sbml_wasm_inherited!(LocalParameter, biodivine_lib_sbml::core::LocalParameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(LocalParameter, biodivine_lib_sbml::core::LocalParameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The SBML model object (Section 4.2; specification).
 #[wasm_bindgen]
@@ -2228,7 +2414,7 @@ impl Model {
     }
 }
 
-crate::sbml_wasm_inherited!(Model, biodivine_lib_sbml::core::Model; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Model, biodivine_lib_sbml::core::Model; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;modifierSpeciesReference&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -2277,7 +2463,7 @@ impl ModifierSpeciesReference {
     }
 }
 
-crate::sbml_wasm_inherited!(ModifierSpeciesReference, biodivine_lib_sbml::core::ModifierSpeciesReference; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths simplespeciesreference_compartment_reference sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term simplespeciesreference_species sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ModifierSpeciesReference, biodivine_lib_sbml::core::ModifierSpeciesReference; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths simplespeciesreference_compartment_reference sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml simplespeciesreference_species sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;parameter&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -2393,7 +2579,7 @@ impl Parameter {
     }
 }
 
-crate::sbml_wasm_inherited!(Parameter, biodivine_lib_sbml::core::Parameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Parameter, biodivine_lib_sbml::core::Parameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;priority&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -2480,9 +2666,40 @@ impl Priority {
             .math_node()
             .map(crate::math::MathNode::from_rust))
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Priority",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(Priority, biodivine_lib_sbml::core::Priority; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Priority, biodivine_lib_sbml::core::Priority; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;rateRule&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -2596,7 +2813,7 @@ impl RateRule {
     }
 }
 
-crate::sbml_wasm_inherited!(RateRule, biodivine_lib_sbml::core::RateRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(RateRule, biodivine_lib_sbml::core::RateRule; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element rule_math rule_math_node sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml rule_set_math_4 rule_set_math_infix sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;reaction&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -2815,7 +3032,7 @@ impl Reaction {
     }
 }
 
-crate::sbml_wasm_inherited!(Reaction, biodivine_lib_sbml::core::Reaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Reaction, biodivine_lib_sbml::core::Reaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;species&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -3110,7 +3327,7 @@ impl Species {
     }
 }
 
-crate::sbml_wasm_inherited!(Species, biodivine_lib_sbml::core::Species; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Species, biodivine_lib_sbml::core::Species; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;speciesReference&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -3226,7 +3443,7 @@ impl SpeciesReference {
     }
 }
 
-crate::sbml_wasm_inherited!(SpeciesReference, biodivine_lib_sbml::core::SpeciesReference; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths simplespeciesreference_compartment_reference sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term simplespeciesreference_species sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(SpeciesReference, biodivine_lib_sbml::core::SpeciesReference; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths simplespeciesreference_compartment_reference sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml simplespeciesreference_species sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;trigger&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -3347,9 +3564,40 @@ impl Trigger {
     pub fn clear_persistent(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.persistent())
     }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "Trigger",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
 }
 
-crate::sbml_wasm_inherited!(Trigger, biodivine_lib_sbml::core::Trigger; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Trigger, biodivine_lib_sbml::core::Trigger; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;unit&#62;` element of the SBML core specification: one base unit raised to an exponent and scaled, the item of a `UnitDefinition` list.
 #[wasm_bindgen]
@@ -3465,7 +3713,7 @@ impl Unit {
     }
 }
 
-crate::sbml_wasm_inherited!(Unit, biodivine_lib_sbml::core::Unit; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Unit, biodivine_lib_sbml::core::Unit; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;unitDefinition&#62;` element of the SBML core specification.
 #[wasm_bindgen]
@@ -3556,7 +3804,7 @@ impl UnitDefinition {
     }
 }
 
-crate::sbml_wasm_inherited!(UnitDefinition, biodivine_lib_sbml::core::UnitDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(UnitDefinition, biodivine_lib_sbml::core::UnitDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     AbstractRuleList,

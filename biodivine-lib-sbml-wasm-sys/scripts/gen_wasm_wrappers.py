@@ -629,6 +629,10 @@ class MemberPlan:
         # value-get | value-optional-get | value-set | node-param | class-param | class-list |
         # class-optional | xml-list | xml-node-list | void
         #   (the inherent members of the `wrapper-accessor` family, by return/parameter shape)
+        # math-set | math-set-infix | math-from-infix | sbase-content-set
+        #   (the formula and content writers: `set_math` / `set_math_infix` on a formula
+        #   site, `Math::from_infix`, and the `SBase` `set_notes_from_xhtml` /
+        #   `set_annotation_from_xml` setters)
         self.kind = kind
         self.detail = detail or {}
 
@@ -681,6 +685,12 @@ def plan_accessor(item: ps.Item, class_names: set[str]) -> MemberPlan | tuple[bo
     """
     signature = item.signature
     name = item.path.rpartition("::")[2]
+    if name == "set_math":
+        return MemberPlan(item, "math-set")
+    if name == "set_math_infix":
+        return MemberPlan(item, "math-set-infix")
+    if item.path == "math::Math::from_infix":
+        return MemberPlan(item, "math-from-infix")
     if re.search(r"->\s*Vec<MathNode>", signature):
         return MemberPlan(item, "math-nodes")
     if re.search(r"->\s*Vec<XmlElement>", signature):
@@ -755,6 +765,14 @@ def plan_member(
         raise UnknownMember(item.path, f"cannot read the math return of `{signature}`")
 
     if rule in {"property", "child", "trait-accessor", "sbase"}:
+        # The formula writers and the content setters are the trait members that do not
+        # return a view: they are bound by name, exactly as the inherent ones are.
+        if name == "set_math":
+            return MemberPlan(item, "math-set")
+        if name == "set_math_infix":
+            return MemberPlan(item, "math-set-infix")
+        if name in {"set_notes_from_xhtml", "set_annotation_from_xml"}:
+            return MemberPlan(item, "sbase-content-set")
         # A trait-provided math accessor (`Rule::math_node`) arrives under `trait-accessor`, not
         # under `math-accessor`; the return shapes are the same, so they are read here too.
         if re.search(r"->\s*Vec<MathNode>", signature):
@@ -1456,6 +1474,57 @@ class WasmGenerator:
                 "}",
             ]
             return lines
+        if plan.kind in {"math-set", "math-set-infix", "math-from-infix", "sbase-content-set"}:
+            # The formula and content writers. `call` is the inherent form
+            # (`self.this()?.set_math()`) or the trait-qualified form
+            # (`<T as Rule>::set_math(self.this()?)`); the argument goes inside its
+            # closing parenthesis, after the receiver the trait form already carries.
+            call = self.call(item)
+            separator = ", " if call.endswith("(self.this()?)") else ""
+            if plan.kind == "math-set":
+                return (docs or [f"/// Replace the `math` child with a new formula holding `expression`."]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {{",
+                    "    let node = node.rust()?;",
+                    "    crate::element::check_attachable(",
+                    "        biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),",
+                    "        node.xml_element(),",
+                    f'        "{js_name}",',
+                    "    )?;",
+                    f"    {call[:-1]}{separator}node);",
+                    "    Ok(())",
+                    "}",
+                ]
+            if plan.kind == "math-set-infix":
+                return (docs or [f"/// Replace the `math` child with the formula `text` denotes."]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self, text: &str) -> Result<(), ValueFailure> {{",
+                    f"    {call[:-1]}{separator}text).map_err(|errors| crate::math::infix_failure(text, errors))?;",
+                    "    Ok(())",
+                    "}",
+                ]
+            if plan.kind == "sbase-content-set":
+                fallback = (
+                    "/// Replace the `notes` child with XHTML parsed from `source`."
+                    if name == "set_notes_from_xhtml"
+                    else "/// Replace the `annotation` child with the `<annotation>` element parsed from `source`."
+                )
+                return (docs or [fallback]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self, source: &str) -> Result<(), ValueFailure> {{",
+                    f"    {call[:-1]}{separator}source).map_err(|message| ValueFailure::new(\"\", None, message))?;",
+                    "    Ok(())",
+                    "}",
+                ]
+            return (docs or ["/// A new formula from infix text."]) + [
+                f"#[wasm_bindgen(js_name = {js})]",
+                f"pub fn {name}(document: &crate::document::SbmlDocument, text: &str) -> Result<Math, ValueFailure> {{",
+                "    let xml_document = document.root()?.rust()?.document();",
+                "    biodivine_lib_sbml::math::Math::from_infix(xml_document, text)",
+                "        .map(Math::from_rust)",
+                "        .map_err(|errors| crate::math::infix_failure(text, errors))",
+                "}",
+            ]
         if plan.kind in {"value-get", "value-optional-get", "value-count", "value-set"}:
             return self.render_value_member(plan, js_name, js, docs)
         if plan.kind in {"class-list", "class-optional", "class-param", "xml-node-list", "node-param", "void", "string-list", "string-list-set"}:
@@ -2691,6 +2760,22 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "generated `Cn` class carries the read/write `units` member (`getUnits` / `setUnits` /",
         "`clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the",
         "specification requires).",
+        "",
+        "## Setting formulas, notes and annotations",
+        "",
+        "Every formula site writes its formula back: `setMath(node)` replaces the `math` child",
+        "with a new formula holding the `MathNode`, and `setMathInfix(text)` replaces it with",
+        "the formula the infix text denotes (the same structured failure as `parseInfix` on a",
+        "syntax error, and the previous formula stays when the text does not parse).",
+        "`Math.fromInfix(document, text)` builds the detached `<math>` element itself. Every",
+        "`SBase` class writes its free-form children from source text:",
+        "`setNotesFromXhtml(source)` (the content of a `<notes>` element; unprefixed element",
+        "names are read in the XHTML namespace) and `setAnnotationFromXml(source)` (a complete",
+        "`<annotation>` document). The namespace handling lives in the Rust crate, so the",
+        "written document round-trips: a notes fragment's `<p>` is written with the XHTML",
+        "declaration on the `<p>`, never as a default declaration on `<notes>`, and an",
+        "annotation subtree's namespaces are declared where they are first used. A malformed",
+        "source throws an `SbmlValueError` and leaves the document unchanged.",
         "",
         "## The references bridge (task A4)",
         "",

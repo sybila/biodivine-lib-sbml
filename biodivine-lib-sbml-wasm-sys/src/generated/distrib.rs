@@ -130,7 +130,7 @@ impl DistribInput {
     }
 }
 
-crate::sbml_wasm_inherited!(DistribInput, biodivine_lib_sbml::distrib::DistribInput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(DistribInput, biodivine_lib_sbml::distrib::DistribInput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;distrib:drawFromDistribution&#62;` element: the mathematics of a function definition, replaced by a distribution that is drawn from at simulation time.
 #[wasm_bindgen]
@@ -224,7 +224,7 @@ impl DrawFromDistribution {
     }
 }
 
-crate::sbml_wasm_inherited!(DrawFromDistribution, biodivine_lib_sbml::distrib::DrawFromDistribution; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(DrawFromDistribution, biodivine_lib_sbml::distrib::DrawFromDistribution; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;distrib:uncertParameter&#62;` element: one uncertainty statistic of the object it hangs off.
 #[wasm_bindgen]
@@ -422,6 +422,37 @@ impl UncertParameter {
         crate::class_macro::prop_clear(&self.this()?.name())
     }
 
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "UncertParameter",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
+    }
+
     /// Casts a supertype object to this type, or `None` when the element is of
     /// another subtype (the checked way to ask "is this really the subtype?").
     #[wasm_bindgen(js_name = tryCastFromSuper)]
@@ -544,7 +575,7 @@ impl UncertParameter {
     }
 }
 
-crate::sbml_wasm_inherited!(UncertParameter, biodivine_lib_sbml::distrib::UncertParameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(UncertParameter, biodivine_lib_sbml::distrib::UncertParameter; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;distrib:uncertSpan&#62;` element: an uncertainty statistic that is a range rather than a number.
 #[wasm_bindgen]
@@ -726,6 +757,37 @@ impl UncertSpan {
     #[wasm_bindgen(js_name = clearName)]
     pub fn clear_name(&self) -> Result<(), ValueFailure> {
         crate::class_macro::prop_clear(&self.this()?.name())
+    }
+
+    /// Replace the math child of this element with a new formula holding expression.
+    ///
+    /// The formula is built in this element’s document, so the MathML namespace declaration
+    /// lands on the new <math> element; a math child already present is replaced in
+    /// place, and one that is absent is appended.
+    #[wasm_bindgen(js_name = setMath)]
+    pub fn set_math(&self, node: &crate::math::MathNode) -> Result<(), ValueFailure> {
+        let node = node.rust()?;
+        crate::element::check_attachable(
+            biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+            node.xml_element(),
+            "UncertSpan",
+        )?;
+        self.this()?.set_math(node);
+        Ok(())
+    }
+
+    /// Replace the math child of this element with the formula text denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// Returns every error the parse found when text is not a formula of the subset.
+    #[wasm_bindgen(js_name = setMathInfix)]
+    pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+        self.this()?
+            .set_math_infix(text)
+            .map_err(|errors| crate::math::infix_failure(text, errors))?;
+        Ok(())
     }
 
     /// Casts a supertype object to this type, or `None` when the element is of
@@ -911,7 +973,7 @@ impl UncertSpan {
     }
 }
 
-crate::sbml_wasm_inherited!(UncertSpan, biodivine_lib_sbml::distrib::UncertSpan; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(UncertSpan, biodivine_lib_sbml::distrib::UncertSpan; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// A child of a `distrib:uncertainty`: an `UncertParameter` or an `UncertSpan`.
 #[wasm_bindgen]
@@ -1106,7 +1168,7 @@ impl Uncertainty {
     }
 }
 
-crate::sbml_wasm_inherited!(Uncertainty, biodivine_lib_sbml::distrib::Uncertainty; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Uncertainty, biodivine_lib_sbml::distrib::Uncertainty; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     DistribInputList,

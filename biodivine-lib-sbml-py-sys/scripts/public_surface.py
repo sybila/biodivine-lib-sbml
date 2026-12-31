@@ -780,7 +780,12 @@ RULES: list[Rule] = [
         "implements the trait, exactly as Rust provides it for each implementor.",
         lambda item: item.impl_trait in {"SBase", "SimpleSpeciesReference", "Rule"}
         and (
-            has_property_return(item) or has_child_return(item) or has_math_return(item)
+            has_property_return(item)
+            or has_child_return(item)
+            or has_math_return(item)
+            # The formula writers of `Rule` (`set_math`, `set_math_infix`): the trait's
+            # setters, bound like its accessors, one per implementor.
+            or item.path.rpartition("::")[2] in {"set_math", "set_math_infix"}
         ),
     ),
     Rule(
@@ -789,7 +794,8 @@ RULES: list[Rule] = [
         "bound",
         "`<Owner>.<name>`",
         "`SBase` is the trait every SBML object implements; the binding generates its `id`, `name`, "
-        "`meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors for every class "
+        "`meta_id`, `sbo_term`, `notes`, `annotation` and `sbml_root` accessors, and its "
+        "`set_notes_from_xhtml` / `set_annotation_from_xml` content setters, for every class "
         "that implements it, exactly as Rust provides them for every implementor.",
         rule_sbase_accessor,
     ),

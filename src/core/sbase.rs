@@ -20,7 +20,7 @@ use crate::distrib::Uncertainty;
 use crate::req::ChangedMath;
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlChild,
-    RequiredSbmlProperty, XmlElement, XmlList, XmlPropertyType, XmlWrapper,
+    RequiredSbmlProperty, XmlChild, XmlElement, XmlList, XmlPropertyType, XmlWrapper,
 };
 use crate::Sbml;
 use embed_doc_image::embed_doc_image;
@@ -287,9 +287,95 @@ pub trait SBase: XmlWrapper {
         self.optional_sbml_child("notes")
     }
 
+    /// Replace the `notes` child of this object with XHTML parsed from `source`.
+    ///
+    /// `source` is the *content* of a `<notes>` element: zero or more top-level nodes (elements,
+    /// text, comments), as an editor holds it, or a complete `<notes>` element in the SBML core
+    /// namespace (or in no namespace), whose children are used. Unprefixed element names are
+    /// read in the XHTML namespace, the one the specification requires of the content
+    /// (rule `10801`); a prefixed name keeps the namespace its prefix declares, and an element
+    /// that declares its own namespace keeps that declaration. The content is deep-cloned into
+    /// this object's document and every namespace the cloned subtree uses is declared where it
+    /// is first needed, so the written document round-trips: a `<p>` that the source left
+    /// undeclared is written with `xmlns="http://www.w3.org/1999/xhtml"` on the `<p>` itself,
+    /// never as a default declaration on the `<notes>` element, whose own namespace is SBML.
+    ///
+    /// A `<notes>` child already present is replaced in place. On failure (the source is not
+    /// well-formed XML) the document is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns the parse error, as a message, when `source` is not well-formed XML.
+    fn set_notes_from_xhtml(&self, source: &str) -> Result<(), String> {
+        let document = self.xml_element().document();
+        let probe = notes_probe(source)?;
+        let notes = XmlElement::new_qualified_undeclared(
+            document.clone(),
+            "notes",
+            crate::constants::namespaces::document_core_namespace_for(&document),
+        );
+        clone_children_into(&probe, &notes)?;
+        ensure_subtree_namespaces(&notes);
+        XmlChild::set_raw(&self.notes(), notes);
+        Ok(())
+    }
+
     /// The `annotation` child of this object: machine-readable content of a tool or a package.
     fn annotation(&self) -> OptionalSbmlChild<'_, XmlElement> {
         self.optional_sbml_child("annotation")
+    }
+
+    /// Replace the `annotation` child of this object with the `<annotation>` element parsed
+    /// from `source`.
+    ///
+    /// `source` is a complete XML document whose root is an `<annotation>` element: in the
+    /// SBML core namespace of any published level, or in no namespace (it is then written in
+    /// the core namespace of this object's document). The root is deep-cloned into this
+    /// object's document and every namespace the cloned subtree uses is declared where it is
+    /// first needed, so a payload written with a prefix whose declaration lived only on the
+    /// source root still serializes correctly after the clone. An `<annotation>` child
+    /// already present is replaced in place. On failure the document is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when `source` is not well-formed XML, or when its root is not an
+    /// `<annotation>` element in the SBML core namespace or in no namespace.
+    fn set_annotation_from_xml(&self, source: &str) -> Result<(), String> {
+        let probe = parse_xml_source(source, "annotation")?;
+        let root = probe
+            .root()
+            .ok_or_else(|| "the annotation source has no root element".to_string())?;
+        let namespace = root
+            .namespace()
+            .map(|namespace| namespace.uri().to_string());
+        if root.local_name().as_str() != "annotation"
+            || !namespace
+                .as_deref()
+                .map(|url| url.is_empty() || crate::constants::namespaces::is_core_namespace(url))
+                .unwrap_or(true)
+        {
+            return Err(format!(
+                "the annotation source root must be an `<annotation>` element in the SBML core \
+                 namespace or in no namespace, not `{}`",
+                root.qualified_name()
+            ));
+        }
+        let document = self.xml_element().document();
+        let cloned = root
+            .deep_clone_into(&document)
+            .map_err(|error| format!("the annotation source could not be cloned: {error}"))?;
+        let cloned = XmlElement::new(cloned);
+        // The annotation element belongs to the core namespace of *this* document, whatever
+        // level the source spelled it in (or none at all).
+        let name = crate::constants::namespaces::qualified_name(
+            crate::constants::namespaces::document_core_namespace_for(&document),
+            "annotation",
+        )
+        .map_err(|error| format!("the annotation element name is invalid: {error}"))?;
+        cloned.element().set_qualified_name(name);
+        ensure_subtree_namespaces(&cloned);
+        XmlChild::set_raw(&self.annotation(), cloned);
+        Ok(())
     }
 
     /// The `listOfReplacedElements` child of this object, when the Hierarchical Model Composition
@@ -429,6 +515,120 @@ pub trait SBase: XmlWrapper {
             "The element is not a member of an SBML document: its root is not an `<sbml>` tag.",
         )
     }
+}
+
+/// Parses `source` as a standalone XML document, naming `what` in the error.
+fn parse_xml_source(source: &str, what: &str) -> Result<Document, String> {
+    Document::parse_string(source)
+        .map_err(|error| format!("the {what} source is not well-formed XML: {error}"))
+}
+
+/// The probe document a notes source is parsed in: its root element holds the notes content.
+///
+/// A source that is itself a complete `<notes>` element in the SBML core namespace (or in no
+/// namespace) is used as-is, so its children keep the declarations they were written with.
+/// Anything else is parsed as a *fragment*: it is wrapped in a `<notes>` probe that declares
+/// the XHTML default namespace, so unprefixed element names resolve to XHTML, the namespace
+/// the specification requires of notes content. The probe root itself is never cloned into
+/// the target document; only its children are.
+fn notes_probe(source: &str) -> Result<biodivine_lib_xml_dom::Element, String> {
+    if let Ok(document) = Document::parse_string(source) {
+        if let Some(root) = document.root() {
+            let namespace = root
+                .namespace()
+                .map(|namespace| namespace.uri().to_string());
+            if root.local_name().as_str() == "notes"
+                && namespace
+                    .as_deref()
+                    .map(|url| {
+                        url.is_empty() || crate::constants::namespaces::is_core_namespace(url)
+                    })
+                    .unwrap_or(true)
+            {
+                return Ok(root);
+            }
+        }
+    }
+    let wrapped = format!(
+        "<notes xmlns=\"{}\">{source}</notes>",
+        crate::constants::namespaces::URL_HTML
+    );
+    let document = parse_xml_source(&wrapped, "notes")?;
+    document
+        .root()
+        .ok_or_else(|| "the notes source has no root element".to_string())
+}
+
+/// Deep-clones every child node of `probe` (elements, text, comments, …) into `target`.
+fn clone_children_into(
+    probe: &biodivine_lib_xml_dom::Element,
+    target: &XmlElement,
+) -> Result<(), String> {
+    let document = target.document();
+    for child in probe.children() {
+        let cloned = child
+            .deep_clone_into(&document)
+            .map_err(|error| format!("the notes source could not be cloned: {error}"))?;
+        target.element().append_child(cloned);
+    }
+    Ok(())
+}
+
+/// Declares, on the element where it is first needed, every namespace the subtree of `root`
+/// uses, so a subtree cloned into a document serializes the way it was written.
+///
+/// The walk keeps the bindings in scope (the declarations stored on `root` and its ancestors
+/// within the subtree, innermost last) and, for each element, first applies the declarations
+/// the element already carries, then declares on the element itself any namespace its own
+/// qualified name or one of its attributes uses that the scope does not bind under the same
+/// prefix to the same URI. The `xml` prefix is implicitly bound and never declared. A
+/// declaration the element already carries for the prefix it needs is left alone; a missing
+/// one is added with the prefix the name was written with (the default namespace for an
+/// unprefixed name), which is what keeps a `<p>` of a notes fragment in XHTML without ever
+/// re-binding the `<notes>` element that contains it.
+fn ensure_subtree_namespaces(root: &XmlElement) {
+    fn walk(element: &XmlElement, scope: &mut Vec<(Option<String>, Option<String>)>) {
+        // The declarations this element already carries join the scope first: they are in
+        // force for the element's own name and attributes as well as for its children.
+        for (prefix, namespace) in element.element().namespace_declarations() {
+            let prefix = prefix.map(|prefix| prefix.as_str().to_string());
+            scope.retain(|(bound, _)| *bound != prefix);
+            scope.push((
+                prefix,
+                namespace.map(|namespace| namespace.uri().to_string()),
+            ));
+        }
+        let mut declare = |namespace: &biodivine_lib_xml_dom::Namespace| {
+            let prefix = namespace.prefix_str().map(|prefix| prefix.to_string());
+            let bound = scope
+                .iter()
+                .rev()
+                .find(|(bound, _)| *bound == prefix)
+                .and_then(|(_, uri)| uri.clone());
+            if bound.as_deref() != Some(namespace.uri()) {
+                element.element().declare_namespace(namespace.clone());
+                scope.retain(|(bound, _)| *bound != prefix);
+                scope.push((prefix, Some(namespace.uri().to_string())));
+            }
+        };
+        if let Some(namespace) = element.element().qualified_name().namespace() {
+            if namespace.uri() != "http://www.w3.org/XML/1998/namespace" {
+                declare(namespace);
+            }
+        }
+        for (name, _) in element.element().attributes() {
+            if let Some(namespace) = name.namespace() {
+                if namespace.uri() != "http://www.w3.org/XML/1998/namespace" {
+                    declare(namespace);
+                }
+            }
+        }
+        for child in element.child_elements() {
+            let mut child_scope = scope.clone();
+            walk(&child, &mut child_scope);
+        }
+    }
+    walk(root, &mut Vec::new());
 }
 
 /// Crate-internal helpers every [`SBase`] type inherits: the constructors and accessors the
@@ -684,7 +884,8 @@ mod tests {
     use crate::r#dyn::{DynElement, SpatialComponent};
     use crate::req::ChangedMath;
     use crate::xml::{
-        OptionalXmlProperty, RequiredXmlProperty, SbmlObject, XmlElement, XmlProperty, XmlWrapper,
+        OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, SbmlObject, XmlElement,
+        XmlProperty, XmlWrapper,
     };
     use crate::Sbml;
 
@@ -880,6 +1081,7 @@ mod tests {
         );
     }
 
+<<<<<<< HEAD
     /// A rejected identifier states the pattern it fails, so a caller does not have to
     /// explain the syntax itself: the error names the value, the regular expression and
     /// the first-character rule.
@@ -902,4 +1104,149 @@ mod tests {
             "_ok1"
         );
     }
+=======
+    /// The model of the test document, for the content setters below.
+    fn the_model(sbml: &Sbml) -> crate::core::Model {
+        sbml.model().get().expect("the test document has a model")
+    }
+
+    /// An unprefixed XHTML fragment is written in the XHTML namespace, declared on the
+    /// content element itself: the `<notes>` element keeps its SBML namespace, and the
+    /// serialized document parses back with the `<p>` in XHTML.
+    #[test]
+    fn set_notes_from_xhtml_places_unprefixed_content_in_the_xhtml_namespace() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        model
+            .set_notes_from_xhtml("<p>Hello <b>world</b>.</p>")
+            .expect("well-formed XHTML content");
+
+        let notes = SBase::notes(&model)
+            .get()
+            .expect("the notes child was written");
+        assert_eq!(
+            notes.namespace_url(),
+            "http://www.sbml.org/sbml/level3/version1/core"
+        );
+        let paragraph = notes.child_elements().remove(0);
+        assert_eq!(paragraph.namespace_url(), "http://www.w3.org/1999/xhtml");
+
+        let written = sbml.to_xml_string().expect("the document writes");
+        assert!(
+            written.contains(r#"<p xmlns="http://www.w3.org/1999/xhtml">"#),
+            "{written}"
+        );
+        let reparsed = Sbml::read_str(&written).expect("the written document parses back");
+        let notes = SBase::notes(&the_model(&reparsed))
+            .get()
+            .expect("the reparsed notes");
+        assert_eq!(
+            notes.child_elements()[0].namespace_url(),
+            "http://www.w3.org/1999/xhtml"
+        );
+    }
+
+    /// A second write replaces the first notes child instead of adding a sibling, a
+    /// complete `<notes>` element is accepted as the source, and prefixed content keeps
+    /// its own declaration.
+    #[test]
+    fn set_notes_from_xhtml_replaces_and_accepts_a_complete_notes_element() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        model
+            .set_notes_from_xhtml("<p>first</p>")
+            .expect("well-formed XHTML content");
+        model
+            .set_notes_from_xhtml(
+                r#"<notes><xhtml:p xmlns:xhtml="http://www.w3.org/1999/xhtml">second</xhtml:p></notes>"#,
+            )
+            .expect("a complete notes element is a valid source");
+
+        let notes = model
+            .xml_element()
+            .child_elements_filtered(|it| it.tag_name() == "notes");
+        assert_eq!(notes.len(), 1, "one notes child, replaced in place");
+        assert_eq!(notes[0].text_content(), "second");
+        assert!(sbml
+            .to_xml_string()
+            .expect("the document writes")
+            .contains(r#"xmlns:xhtml="http://www.w3.org/1999/xhtml""#));
+    }
+
+    /// A malformed notes source is an error and leaves the document as it was.
+    #[test]
+    fn set_notes_from_xhtml_rejects_malformed_source_without_changing_the_document() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        model
+            .set_notes_from_xhtml("<p>kept</p>")
+            .expect("well-formed XHTML content");
+        let before = sbml.to_xml_string().expect("the document writes");
+
+        assert!(model.set_notes_from_xhtml("<p>unclosed").is_err());
+        assert_eq!(sbml.to_xml_string().expect("the document writes"), before);
+    }
+
+    /// An annotation source is cloned into the document with its namespaces declared
+    /// where they are first used, and a no-namespace `<annotation>` is written in the
+    /// document's core namespace.
+    #[test]
+    fn set_annotation_from_xml_clones_the_subtree_with_its_namespaces() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        model
+            .set_annotation_from_xml(
+                r#"<annotation><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                     <rdf:Description rdf:about="urn:x"/>
+                   </rdf:RDF></annotation>"#,
+            )
+            .expect("well-formed annotation source");
+
+        let annotation = SBase::annotation(&model)
+            .get()
+            .expect("the annotation child was written");
+        assert_eq!(
+            annotation.namespace_url(),
+            "http://www.sbml.org/sbml/level3/version1/core"
+        );
+        let written = sbml.to_xml_string().expect("the document writes");
+        assert!(
+            written.contains(r#"xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#""#),
+            "{written}"
+        );
+        let reparsed = Sbml::read_str(&written).expect("the written document parses back");
+        let annotation = SBase::annotation(&the_model(&reparsed))
+            .get()
+            .expect("the reparsed annotation");
+        assert_eq!(annotation.child_elements()[0].tag_name(), "RDF");
+
+        model
+            .set_annotation_from_xml(
+                r#"<annotation><foo xmlns="https://example.org/foo"><bar/></foo></annotation>"#,
+            )
+            .expect("a no-namespace annotation root is accepted");
+        assert_eq!(
+            SBase::annotation(&model)
+                .get()
+                .expect("the annotation child was replaced")
+                .namespace_url(),
+            "http://www.sbml.org/sbml/level3/version1/core"
+        );
+    }
+
+    /// A source whose root is not an `<annotation>` element in the core namespace or in
+    /// no namespace is refused, and the document is left unchanged.
+    #[test]
+    fn set_annotation_from_xml_rejects_a_non_annotation_root() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        let before = sbml.to_xml_string().expect("the document writes");
+        assert!(model.set_annotation_from_xml("<foo/>").is_err());
+        assert!(model
+            .set_annotation_from_xml(r#"<annotation xmlns="http://www.w3.org/1998/Math/MathML"/>"#)
+            .is_err());
+        assert!(model.set_annotation_from_xml("<annotation>").is_err());
+        assert_eq!(sbml.to_xml_string().expect("the document writes"), before);
+    }
+>>>>>>> f4405cb (Set formulas, notes and annotations through the bindings (issue #95))
 }

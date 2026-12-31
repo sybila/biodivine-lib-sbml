@@ -19,7 +19,7 @@ use crate::generated::arrays::*;
 use crate::generated::comp::*;
 use crate::generated::req::*;
 use crate::list::{PySbmlClass, PySbmlList};
-use crate::math::PyMath;
+use crate::math::{PyMath, PyMathNode};
 use biodivine_lib_sbml::core::{MetaId, SId, SboTerm};
 use biodivine_lib_sbml::math::{Math, MathNode};
 use biodivine_lib_sbml::xml::{
@@ -506,6 +506,22 @@ sbml_class! {
         }
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `uncert_parameters` child, as a list of [`UncertStatistic`](biodivine_lib_sbml::UncertStatistic) objects.
     ///
     /// The list is a live view of the document, but it is read-mostly: it holds `UncertStatistic`, the
@@ -897,6 +913,22 @@ sbml_class! {
                 Ok(PyMath::from(created))
             }
         }
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `uncert_parameters` child, as a list of [`UncertStatistic`](biodivine_lib_sbml::UncertStatistic) objects.

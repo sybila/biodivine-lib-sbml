@@ -65,6 +65,90 @@ macro_rules! sbml_wasm_inherited {
         }
         $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
     };
+    ($name:ident, $t:ty; rule_set_math $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `math` child with a new formula holding `expression`.
+            #[wasm_bindgen(js_name = setMath)]
+            pub fn set_math(&self, node: &$crate::math::MathNode) -> Result<(), ValueFailure> {
+                let node = node.rust()?;
+                $crate::element::check_attachable(
+                    biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+                    node.xml_element(),
+                    "AbstractRule",
+                )?;
+                <$t as biodivine_lib_sbml::core::Rule>::set_math(self.this()?, node);
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; rule_set_math_2 $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `math` child with a new formula holding `expression`.
+            #[wasm_bindgen(js_name = setMath)]
+            pub fn set_math(&self, node: &$crate::math::MathNode) -> Result<(), ValueFailure> {
+                let node = node.rust()?;
+                $crate::element::check_attachable(
+                    biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+                    node.xml_element(),
+                    "AlgebraicRule",
+                )?;
+                <$t as biodivine_lib_sbml::core::Rule>::set_math(self.this()?, node);
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; rule_set_math_3 $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `math` child with a new formula holding `expression`.
+            #[wasm_bindgen(js_name = setMath)]
+            pub fn set_math(&self, node: &$crate::math::MathNode) -> Result<(), ValueFailure> {
+                let node = node.rust()?;
+                $crate::element::check_attachable(
+                    biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+                    node.xml_element(),
+                    "AssignmentRule",
+                )?;
+                <$t as biodivine_lib_sbml::core::Rule>::set_math(self.this()?, node);
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; rule_set_math_4 $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `math` child with a new formula holding `expression`.
+            #[wasm_bindgen(js_name = setMath)]
+            pub fn set_math(&self, node: &$crate::math::MathNode) -> Result<(), ValueFailure> {
+                let node = node.rust()?;
+                $crate::element::check_attachable(
+                    biodivine_lib_sbml::xml::XmlWrapper::xml_element(self.this()?),
+                    node.xml_element(),
+                    "RateRule",
+                )?;
+                <$t as biodivine_lib_sbml::core::Rule>::set_math(self.this()?, node);
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; rule_set_math_infix $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `math` child with the formula `text` denotes.
+            #[wasm_bindgen(js_name = setMathInfix)]
+            pub fn set_math_infix(&self, text: &str) -> Result<(), ValueFailure> {
+                <$t as biodivine_lib_sbml::core::Rule>::set_math_infix(self.this()?, text).map_err(|errors| $crate::math::infix_failure(text, errors))?;
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
     ($name:ident, $t:ty; sbase_annotation $($rest:ident)*) => {
         #[wasm_bindgen::prelude::wasm_bindgen]
         impl $name {
@@ -341,6 +425,30 @@ macro_rules! sbml_wasm_inherited {
             #[wasm_bindgen(js_name = clearSboTerm)]
             pub fn clear_sbo_term(&self) -> Result<(), ValueFailure> {
                 $crate::class_macro::prop_clear(&<$t as biodivine_lib_sbml::core::SBase>::sbo_term(self.this()?))
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; sbase_set_annotation_from_xml $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `annotation` child with the `<annotation>` element parsed from `source`.
+            #[wasm_bindgen(js_name = setAnnotationFromXml)]
+            pub fn set_annotation_from_xml(&self, source: &str) -> Result<(), ValueFailure> {
+                <$t as biodivine_lib_sbml::core::SBase>::set_annotation_from_xml(self.this()?, source).map_err(|message| ValueFailure::new("", None, message))?;
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; sbase_set_notes_from_xhtml $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Replace the `notes` child with XHTML parsed from `source`.
+            #[wasm_bindgen(js_name = setNotesFromXhtml)]
+            pub fn set_notes_from_xhtml(&self, source: &str) -> Result<(), ValueFailure> {
+                <$t as biodivine_lib_sbml::core::SBase>::set_notes_from_xhtml(self.this()?, source).map_err(|message| ValueFailure::new("", None, message))?;
+                Ok(())
             }
         }
         $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
