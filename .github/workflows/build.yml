@@ -18,7 +18,7 @@ env:
   # The release of the SBML syntactic test suite that the `sbml-test-suite` job runs.
   SBML_TEST_SUITE: "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.4.0/syntactic_tests.v3.4.0.zip"
   # the minimum number of wrapper tests; raise it to the measured count when tests are added
-  PY_SYS_TEST_FLOOR: "42"
+  PY_SYS_TEST_FLOOR: "43"
 
 jobs:
   # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code

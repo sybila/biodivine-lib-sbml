@@ -1,0 +1,10 @@
+# The coverage job (the shared rust-build-and-check workflow) runs tarpaulin
+# on the root package only; the two `-sys` crates are built and tested by the
+# `gates` job without coverage measurement. Without this ignore, every change
+# to them reports as 0% patch coverage and fails the patch status check
+# regardless of the tests that cover them, so patch coverage is measured over
+# the crate the coverage job actually instruments.
+coverage:
+  ignore:
+    - "biodivine-lib-sbml-py-sys/**"
+    - "biodivine-lib-sbml-wasm-sys/**"

@@ -135,26 +135,18 @@ impl<T: PySbmlClass> AnySbmlList for TypedList<T> {
 
     fn push(&self, py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()> {
         let item = unwrap::<T>(py, value)?;
+        // `push_checked` refuses a value of another document (or one that is not an item)
+        // instead of panicking, which is what keeps a Python call from aborting.
         self.inner
-            .xml_element()
-            .element()
-            .append_child_checked(item.xml_element().element().node())
+            .push_checked(item)
             .map_err(|error| value_err(error.to_string()))
     }
 
     fn insert(&self, py: Python<'_>, index: usize, value: &Bound<'_, PyAny>) -> PyResult<()> {
         let item = unwrap::<T>(py, value)?;
-        let child = item.xml_element().element().node();
-        let parent = self.inner.xml_element().element();
-        // The DOM moves the item relative to a sibling in one operation, including when both
-        // elements are already in this list.
-        match self.inner.get_checked(index) {
-            Some(sibling) => {
-                parent.insert_before_checked(sibling.xml_element().element().node(), child)
-            }
-            None => parent.append_child_checked(child),
-        }
-        .map_err(|error| value_err(error.to_string()))
+        self.inner
+            .insert_checked(index, item)
+            .map_err(|error| value_err(error.to_string()))
     }
 
     fn set(&self, py: Python<'_>, index: usize, value: &Bound<'_, PyAny>) -> PyResult<()> {
@@ -170,28 +162,26 @@ impl<T: PySbmlClass> AnySbmlList for TypedList<T> {
     }
 
     fn remove(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyAny>> {
-        if index >= self.inner.len() {
-            return Err(pyo3::exceptions::PyIndexError::new_err(format!(
+        match self.inner.remove_checked(index) {
+            Some(item) => wrap::<T>(py, item),
+            None => Err(pyo3::exceptions::PyIndexError::new_err(format!(
                 "remove index {index} is out of range for a list of {} items",
                 self.inner.len()
-            )));
+            ))),
         }
-        wrap::<T>(py, self.inner.remove(index))
     }
 
     fn pop(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        if self.inner.is_empty() {
-            return Err(pyo3::exceptions::PyIndexError::new_err(
+        match self.inner.pop_checked() {
+            Some(item) => wrap::<T>(py, item),
+            None => Err(pyo3::exceptions::PyIndexError::new_err(
                 "pop from an empty list",
-            ));
+            )),
         }
-        wrap::<T>(py, self.inner.pop())
     }
 
     fn clear(&self) {
-        while !self.inner.is_empty() {
-            self.inner.remove(0);
-        }
+        while self.inner.remove_checked(0).is_some() {}
     }
 }
 
