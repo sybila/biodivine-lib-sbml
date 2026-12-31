@@ -1382,4 +1382,167 @@ mod tests {
             "isPartOf"
         );
     }
+
+    /// A qualifier holding its resources in an `rdf:Seq` (or directly as `rdf:li`
+    /// children) is read, and an add joins the shape it already has instead of
+    /// inventing a second container.
+    #[test]
+    fn statements_read_seq_and_direct_li_shapes_and_add_joins_them() {
+        let document = Sbml::read_str(
+            r##"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfSpecies>
+      <species id="s" compartment="c" initialAmount="1" metaid="meta_s"
+               hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true">
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                   xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#meta_s">
+              <bqbiol:is>
+                <rdf:Seq>
+                  <rdf:li rdf:resource="urn:miriam:chebi:CHEBI:15393"/>
+                </rdf:Seq>
+              </bqbiol:is>
+              <bqbiol:isDescribedBy>
+                <rdf:li rdf:resource="urn:miriam:pubmed:19233211"/>
+              </bqbiol:isDescribedBy>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </species>
+    </listOfSpecies>
+  </model>
+</sbml>"##,
+        )
+        .expect("the test document is well-formed XML");
+        let species = species(&document);
+        let statements = qualifier_statements(species.xml_element());
+        assert_eq!(statements.len(), 2);
+        assert_eq!(statements[0].resources, ["urn:miriam:chebi:CHEBI:15393"]);
+        assert_eq!(statements[1].resources, ["urn:miriam:pubmed:19233211"]);
+
+        add_qualifier_statement(
+            species.xml_element(),
+            NS_BQBIOL,
+            "isDescribedBy",
+            "urn:miriam:pubmed:23973961",
+        )
+        .expect("the add is valid");
+        let statements = qualifier_statements(species.xml_element());
+        assert_eq!(
+            statements[1].resources,
+            ["urn:miriam:pubmed:19233211", "urn:miriam:pubmed:23973961"]
+        );
+        // The direct-`rdf:li` shape is kept: no `rdf:Bag` was invented.
+        let xml = document.to_xml_string().expect("the document serializes");
+        assert!(xml.contains("<bqbiol:isDescribedBy>"), "{xml}");
+        assert!(
+            !xml.contains("<bqbiol:isDescribedBy>\n                <rdf:Bag>"),
+            "{xml}"
+        );
+    }
+
+    /// Removing the only resource of a single-`rdf:resource` qualifier prunes the
+    /// qualifier element itself, and an object without a `metaid` reads and
+    /// removes the descriptions its annotation carries.
+    #[test]
+    fn remove_from_the_single_resource_form_and_without_a_metaid() {
+        let document = Sbml::read_str(
+            r##"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfSpecies>
+      <species id="s" compartment="c" initialAmount="1"
+               hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true">
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                   xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#whoever">
+              <bqbiol:is rdf:resource="urn:miriam:chebi:CHEBI:15393"/>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </species>
+    </listOfSpecies>
+  </model>
+</sbml>"##,
+        )
+        .expect("the test document is well-formed XML");
+        let species = species(&document);
+        assert_eq!(qualifier_statements(species.xml_element()).len(), 1);
+        assert!(remove_qualifier_statement(
+            species.xml_element(),
+            URL_BQBIOL,
+            "is",
+            "urn:miriam:chebi:CHEBI:15393"
+        ));
+        assert!(qualifier_statements(species.xml_element()).is_empty());
+        assert!(!species.annotation().is_set());
+    }
+
+    /// `qualifier_namespace` maps exactly the three qualifier vocabularies, and a
+    /// namespace written with an empty prefix (a default-namespace qualifier) is
+    /// usable and readable back.
+    #[test]
+    fn qualifier_namespace_maps_the_three_vocabularies_and_empty_prefix_writes() {
+        assert_eq!(qualifier_namespace(URL_BQBIOL), Some(NS_BQBIOL));
+        assert_eq!(qualifier_namespace(crate::URL_BQMODEL), Some(NS_BQMODEL));
+        assert_eq!(
+            qualifier_namespace(crate::URL_DUBLIN_CORE),
+            Some(crate::NS_DUBLIN_CORE)
+        );
+        assert_eq!(qualifier_namespace(crate::URL_RDF), None);
+        assert_eq!(qualifier_namespace("http://example.org/qualifiers/"), None);
+
+        let document = document();
+        let species = species(&document);
+        add_qualifier_statement(
+            species.xml_element(),
+            ("", URL_BQBIOL),
+            "is",
+            "urn:miriam:chebi:CHEBI:15393",
+        )
+        .expect("an empty prefix writes a default-namespace qualifier");
+        assert_eq!(
+            qualifier_statements(species.xml_element())[0].resources,
+            ["urn:miriam:chebi:CHEBI:15393"]
+        );
+    }
+
+    /// The `AnnotationError` display names the refusal, for the three variants.
+    #[test]
+    fn annotation_errors_display_their_refusal() {
+        assert!(AnnotationError::EmptyResource.to_string().contains("non-empty"));
+        assert!(AnnotationError::InvalidNamespace {
+            namespace: ("bad prefix", URL_BQBIOL),
+            message: "not an NCName".to_string(),
+        }
+        .to_string()
+        .contains("not an NCName"));
+        assert!(AnnotationError::InvalidQualifier {
+            qualifier: "not:a:name".to_string(),
+            message: "bad local name".to_string(),
+        }
+        .to_string()
+        .contains("not:a:name"));
+    }
+
+    /// The `identifiers.org` mapping keeps an `http:` `identifiers.org` URL and
+    /// refuses malformed `urn:miriam:` / OBO forms.
+    #[test]
+    fn identifiers_org_url_refuses_malformed_forms() {
+        assert_eq!(
+            identifiers_org_url("http://identifiers.org/pubmed:19233211").as_deref(),
+            Some("http://identifiers.org/pubmed:19233211")
+        );
+        assert_eq!(identifiers_org_url("urn:miriam::1"), None);
+        assert_eq!(identifiers_org_url("urn:miriam:pubmed:"), None);
+        assert_eq!(
+            identifiers_org_url("http://purl.obolibrary.org/obo/CHEBI"),
+            None
+        );
+        assert_eq!(
+            identifiers_org_url("http://purl.obolibrary.org/obo/_15393"),
+            None
+        );
+    }
 }
