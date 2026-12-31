@@ -1509,7 +1509,7 @@ mod tests {
             .iter()
             .filter(|it| it.rule() == "qual-20505")
             .collect();
-        assert_eq!(reported[0].element().local_name().as_str(), "input");
+        assert_eq!(reported[0].element().tag_name().as_str(), "input");
     }
 
     /// The number of *reads* behind that report is one, not one per attribute.
@@ -1570,7 +1570,7 @@ mod tests {
             .collect();
         assert_eq!(skipped.len(), 1, "the species is reported once as skipped");
         assert_eq!(
-            skipped[0].element().local_name().as_str(),
+            skipped[0].element().tag_name().as_str(),
             "qualitativeSpecies"
         );
         assert!(

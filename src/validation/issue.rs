@@ -2,8 +2,6 @@
 
 use std::fmt::Display;
 
-use biodivine_lib_xml_dom::Element;
-
 use crate::validation::{RuleCategory, RuleKind, RuleSet};
 use crate::xml::{XmlElement, XmlWrapper};
 use crate::{constants::version::document_level_version, validation::severity_exceptions};
@@ -56,7 +54,7 @@ pub enum SbmlIssueSeverity {
 /// at two call sites.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct SbmlIssue {
-    element: Element,
+    element: XmlElement,
     rule: &'static str,
     kind: RuleKind,
     category: RuleCategory,
@@ -119,7 +117,7 @@ impl SbmlIssue {
             }
         }
         SbmlIssue {
-            element: xml_element.element().clone(),
+            element: xml_element.clone(),
             rule: rule.id,
             kind: rule.kind,
             category,
@@ -179,8 +177,10 @@ impl SbmlIssue {
     ///
     /// This is the locator of the object an issue is about: the [message](SbmlIssue::message) is
     /// not one, because it does not reliably name the object. For an SBML object the `id` is
-    /// readable from this element.
-    pub fn element(&self) -> &Element {
+    /// readable from this element. The element is returned as an [`XmlElement`], the typed
+    /// handle every other accessor of the object model returns, rather than the raw
+    /// `biodivine_lib_xml_dom::Element` the wrapper holds.
+    pub fn element(&self) -> &XmlElement {
         &self.element
     }
 
@@ -207,7 +207,7 @@ impl SbmlIssue {
     /// it is now: an issue kept across an edit of its document describes the edited document.
     pub fn location(&self) -> String {
         let mut chain = Vec::new();
-        let mut current = Some(XmlElement::new(self.element.clone()));
+        let mut current = Some(self.element.clone());
         while let Some(element) = current {
             current = element.parent();
             chain.push(element);
@@ -391,6 +391,17 @@ mod tests {
             location_of(&nth(&document, "math", 0)),
             r#"model "m" > reaction "r1" > kineticLaw > math"#
         );
+    }
+
+    /// The locator is an [`XmlElement`], so the typed handle of the object model answers
+    /// for it: its tag and its attributes are read without going through the raw XML type.
+    #[test]
+    fn an_issue_element_is_an_xml_element() {
+        let document = document();
+        let issue = SbmlIssue::new("10215", &nth(&document, "reaction", 0), "test");
+        let element: &XmlElement = issue.element();
+        assert_eq!(element.tag_name(), "reaction");
+        assert_eq!(element.get_attribute("id").as_deref(), Some("r1"));
     }
 
     /// The printed line of a real report: the undefined `q` of the kinetic law.

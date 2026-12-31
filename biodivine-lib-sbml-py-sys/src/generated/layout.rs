@@ -23,8 +23,8 @@ use crate::list::{PySbmlClass, PySbmlList};
 use biodivine_lib_sbml::core::{MetaId, SId, SboTerm};
 use biodivine_lib_sbml::layout::{Role, XsiType};
 use biodivine_lib_sbml::xml::{
-    SbmlObject, XmlChild, XmlElement, XmlList, XmlNamedSubtype, XmlProperty, XmlPropertyType,
-    XmlSubtype, XmlWrapper,
+    SbmlObject, XmlChild, XmlDefault, XmlElement, XmlList, XmlNamedSubtype, XmlProperty,
+    XmlPropertyType, XmlSubtype, XmlWrapper,
 };
 use biodivine_lib_sbml::Sbml;
 use biodivine_lib_xml_dom_sys::PyDocument;
@@ -145,6 +145,14 @@ sbml_class! {
             None => XmlProperty::clear(&view).map_err(value_err)?,
         }
         Ok(())
+    }
+
+    /// Creates a detached `<BoundingBox>` element of `document` (the `XmlDefault` constructor).
+    #[staticmethod]
+    fn default(document: &PyDocument) -> PyBoundingBox {
+        PyBoundingBox::from(<biodivine_lib_sbml::layout::BoundingBox as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 
@@ -1989,6 +1997,14 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
+    }
+
+    /// Creates a detached `<Point>` element of `document` (the `XmlDefault` constructor).
+    #[staticmethod]
+    fn default(document: &PyDocument) -> PyPoint {
+        PyPoint::from(<biodivine_lib_sbml::layout::Point as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }
 

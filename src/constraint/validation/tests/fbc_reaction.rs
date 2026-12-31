@@ -290,7 +290,7 @@ fn an_fbc_reaction_is_type_checked_once() {
     let issues = Sbml::read_str(document).unwrap().validate().unwrap();
     let reported: Vec<_> = issues.iter().filter(|it| it.rule() == "21110").collect();
     assert_eq!(reported.len(), 1, "{issues:?}");
-    assert_eq!(reported[0].element().local_name().as_str(), "reaction");
+    assert_eq!(reported[0].element().tag_name().as_str(), "reaction");
 }
 
 /// The same document without the FBC declaration still reports the Version 1 requirement once.

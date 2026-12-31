@@ -60,7 +60,11 @@ impl TryFrom<String> for SId {
         if matches_sid_pattern(Some(value.as_str())) {
             Ok(Self(value))
         } else {
-            Err(format!("ID '{value}' does not represent a valid SId."))
+            Err(format!(
+                "ID '{value}' does not represent a valid SId: an SId must match \
+                 `^[a-zA-Z_][a-zA-Z0-9_]*$`, that is, it must start with a letter or an \
+                 underscore and continue with letters, digits or underscores."
+            ))
         }
     }
 }
@@ -873,6 +877,29 @@ mod tests {
         assert_eq!(
             ids,
             [Some("plain".to_string()), Some("prefixed".to_string())]
+        );
+    }
+
+    /// A rejected identifier states the pattern it fails, so a caller does not have to
+    /// explain the syntax itself: the error names the value, the regular expression and
+    /// the first-character rule.
+    #[test]
+    fn a_rejected_sid_error_states_the_pattern() {
+        let error = SId::try_from("1bad").expect_err("`1bad` starts with a digit.");
+        assert!(error.contains("1bad"), "the error names the value: {error}");
+        assert!(
+            error.contains("^[a-zA-Z_][a-zA-Z0-9_]*$"),
+            "the error states the pattern: {error}"
+        );
+        assert!(
+            error.contains("start with a letter or an underscore"),
+            "the error explains the first character: {error}"
+        );
+        assert_eq!(
+            SId::try_from("_ok1")
+                .expect("an underscore start is valid")
+                .as_str(),
+            "_ok1"
         );
     }
 }

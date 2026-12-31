@@ -19,7 +19,7 @@ fn an_unknown_fbc_type_is_reported_under_fbc_20505_and_not_as_a_sanity_check() {
         .filter(|it| it.rule() == "fbc-20505")
         .collect();
     assert_eq!(reported.len(), 1);
-    assert_eq!(reported[0].element().local_name().as_str(), "objective");
+    assert_eq!(reported[0].element().tag_name().as_str(), "objective");
     assert!(
         issues.iter().all(|it| it.rule() != "SANITY_CHECK"),
         "{issues:?}"
@@ -82,7 +82,7 @@ fn fbc_20507_reports_an_empty_list_of_flux_objectives() {
     // what the fixture reports).
     assert_eq!(reported, vec!["fbc-20507", "21101"], "{issues:#?}");
     assert_eq!(
-        issues[0].element().local_name().as_str(),
+        issues[0].element().tag_name().as_str(),
         "listOfFluxObjectives"
     );
 }

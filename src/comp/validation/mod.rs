@@ -1963,7 +1963,7 @@ mod tests {
             assert_eq!(reported.len(), 1, "`{rule}` on {document}: {issues:?}");
             let element = element_of(rule);
             assert_eq!(
-                reported[0].element().local_name().as_str(),
+                reported[0].element().tag_name().as_str(),
                 element,
                 "`{rule}` is reported on the wrong element"
             );
@@ -2335,7 +2335,7 @@ mod tests {
             .filter(|it| it.rule() == "comp-20710")
             .collect();
         assert_eq!(reported.len(), 1, "{issues:?}");
-        assert_eq!(reported[0].element().local_name().as_str(), "deletion");
+        assert_eq!(reported[0].element().tag_name().as_str(), "deletion");
         // The message names the children the document has, so a reader knows which spellings to fix.
         assert!(
             reported[0].message().contains("sBaseRef, sbaseRef"),

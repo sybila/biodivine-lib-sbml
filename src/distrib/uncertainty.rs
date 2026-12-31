@@ -3,7 +3,7 @@ use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::distrib::UncertStatistic;
 use crate::xml::{
-    Document, OptionalSbmlChild, OptionalSbmlProperty, XmlElement, XmlList, XmlWrapper,
+    Document, OptionalSbmlChild, OptionalSbmlProperty, XmlDefault, XmlElement, XmlList, XmlWrapper,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -33,6 +33,14 @@ use sbml_macros::{SBase, XmlWrapper};
 #[derive(Clone, Debug, PartialEq, Eq, XmlWrapper, SBase)]
 #[sbml_object(name = "uncertainty", namespace = NS_DISTRIB)]
 pub struct Uncertainty(XmlElement);
+
+impl XmlDefault for Uncertainty {
+    /// An uncertainty with no statistics: its only attributes (`distrib:id` and
+    /// `distrib:name`) are optional, so an empty element needs no input.
+    fn default(document: Document) -> Self {
+        Uncertainty::new(document)
+    }
+}
 
 impl Uncertainty {
     /// Creates a new `<distrib:uncertainty>` element with no statistics.

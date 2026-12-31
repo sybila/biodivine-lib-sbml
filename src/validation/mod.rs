@@ -663,10 +663,7 @@ pub(crate) mod tests {
             .expect("The missing required attribute is reported");
         assert_eq!(issue.rule(), "20623", "the message is: {}", issue.message());
         // The element is the locator: it is the species element, and its `id` is the species'.
-        assert_eq!(
-            XmlElement::new(issue.element().clone()).tag_name(),
-            "species"
-        );
+        assert_eq!(issue.element().tag_name(), "species");
         let attributes = issue.element().attributes();
         let id = attributes
             .iter()

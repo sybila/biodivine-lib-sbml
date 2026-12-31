@@ -699,7 +699,7 @@ fn a_distributions_child_of_a_span_is_reported_under_the_core_rule() {
     let reported = issues
         .iter()
         .filter(|it| it.rule() == "10102")
-        .filter(|it| it.element().local_name().as_str() == "uncertSpan")
+        .filter(|it| it.element().tag_name().as_str() == "uncertSpan")
         .count();
     assert_eq!(
         reported,

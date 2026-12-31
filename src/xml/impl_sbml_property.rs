@@ -237,8 +237,20 @@ impl<T: XmlPropertyType> crate::xml::RequiredXmlProperty<T> for RequiredSbmlProp
     /// declaration), the read answers with it; when they do not, the documented panic stands,
     /// because then the attribute really is missing for the version the document declares.
     fn get(&self) -> T {
-        if let Ok(Some(value)) = self.get_checked() {
-            return value;
+        match self.get_checked() {
+            Ok(Some(value)) => return value,
+            Err(error) => panic!(
+                "Invalid value for attribute `{}`: {}",
+                self.simple_name(),
+                error
+            ),
+            Ok(None) => {}
+        }
+        // A present-but-unreadable value (an identifier type reads a malformed value as
+        // absent) is malformed, not missing, and a version default applies only to an
+        // attribute that is truly absent.
+        if self.get_raw().is_some() {
+            self.panic_missing_or_malformed();
         }
         let element = self.element().tag_name();
         let name = self.simple_name();
@@ -249,12 +261,7 @@ impl<T: XmlPropertyType> crate::xml::RequiredXmlProperty<T> for RequiredSbmlProp
                 return value;
             }
         }
-        // The same messages the default implementation produces, so that a caller which does not
-        // read the specification's defaults sees exactly the diagnostics it saw before.
-        match self.get_checked() {
-            Err(error) => panic!("Invalid value for attribute `{}`: {}", name, error),
-            Ok(_) => panic!("Missing value for attribute `{}`.", name),
-        }
+        self.panic_missing_or_malformed()
     }
 }
 
@@ -427,6 +434,49 @@ mod tests {
             format!("{property:?}"),
             "OptionalSbmlProperty(SbmlProperty { element: \"model\", name: \"id\", .. })"
         );
+    }
+
+    /// A required `id` written with a malformed value panics as malformed, not as missing:
+    /// the attribute is present, and the raw value is what the reader needs to see.
+    #[test]
+    #[should_panic(expected = "Malformed value '1bad' for attribute `id`")]
+    fn a_required_property_with_a_malformed_value_panics_as_malformed() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model>
+               <listOfCompartments><compartment id="1bad" constant="true"/></listOfCompartments>
+               </model></sbml>"#,
+        )
+        .unwrap();
+        let compartment = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap()
+            .get(0);
+        let _ = compartment.id().get();
+    }
+
+    /// A required `id` that is absent still panics as missing.
+    #[test]
+    #[should_panic(expected = "Missing value for attribute `id`.")]
+    fn a_required_property_without_a_value_panics_as_missing() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model>
+               <listOfCompartments><compartment constant="true"/></listOfCompartments>
+               </model></sbml>"#,
+        )
+        .unwrap();
+        let compartment = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap()
+            .get(0);
+        let _ = compartment.id().get();
     }
 
     /// A required property of an attribute that Level 2 makes optional answers with the default of

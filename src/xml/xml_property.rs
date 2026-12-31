@@ -130,6 +130,28 @@ pub trait XmlProperty<T: XmlPropertyType>: Sized {
             .map(|it| it.as_str().to_string())
     }
 
+    /// Panic for a required property whose checked read returned `Ok(None)`, saying whether
+    /// the attribute is absent or present but unreadable.
+    ///
+    /// The two cases look alike through [`XmlProperty::get_checked`]: identifier types
+    /// ([`SId`](crate::core::SId), [`MetaId`](crate::core::MetaId),
+    /// [`SboTerm`](crate::core::SboTerm)) read a malformed value as absent by design, so a
+    /// `<compartment id="1bad">` and a `<compartment>` without an `id` both yield `Ok(None)`.
+    /// The raw attribute tells them apart: a present raw value is *malformed*, and reporting
+    /// it as missing would send a reader looking for an attribute that is there. This is the
+    /// panic [`RequiredXmlProperty::get`] (and the SBML property's override of it) makes
+    /// for the `Ok(None)` case; a checked read that *errors* panics with the error instead.
+    fn panic_missing_or_malformed(&self) -> ! {
+        if let Some(raw) = self.get_raw() {
+            panic!(
+                "Malformed value '{raw}' for attribute `{}`: the attribute is present, but \
+                 its value does not represent a valid value for this attribute.",
+                self.simple_name()
+            );
+        }
+        panic!("Missing value for attribute `{}`.", self.simple_name())
+    }
+
     /// Remove the underlying XML attribute completely.
     ///
     /// The attribute removed is the one the readers ([XmlProperty::is_set],
@@ -231,7 +253,9 @@ pub trait RequiredXmlProperty<T: XmlPropertyType>: XmlProperty<T> {
     ///
     /// # Panics
     ///
-    /// Panics if the [XmlProperty::get_checked] method produces an error or a `None` value.
+    /// Panics if the [XmlProperty::get_checked] method produces an error, or a `None` value
+    /// for an attribute that is absent (\"missing\") or present but unreadable (\"malformed\",
+    /// see [`XmlProperty::panic_missing_or_malformed`]).
     fn get(&self) -> T {
         match self.get_checked() {
             Err(error) => panic!(
@@ -239,9 +263,7 @@ pub trait RequiredXmlProperty<T: XmlPropertyType>: XmlProperty<T> {
                 self.simple_name(),
                 error
             ),
-            Ok(None) => {
-                panic!("Missing value for attribute `{}`.", self.simple_name())
-            }
+            Ok(None) => self.panic_missing_or_malformed(),
             Ok(Some(value)) => value,
         }
     }
