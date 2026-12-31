@@ -507,15 +507,17 @@ BODY_PATTERNS = (
 
 def member_facts(
     src_root: str, type_name: str, module: str, accessor: str, impl_trait: str
-) -> tuple[str, str | None]:
-    """The (document name, `NS_*` constant) one accessor writes with, read from its body.
+) -> tuple[str, str | None, str | None]:
+    """The (document name, `NS_*` constant, written prefix) one accessor writes with, read from its body.
 
     An inherent accessor is read from the `impl <Type>` blocks of its type in its module; a
     trait-provided one from the trait's own block (the three traits the layer binds — `SBase`,
     `SimpleSpeciesReference` and `Rule` — are declared once, and their bodies are the shared ones).
     The name is the document spelling of the attribute or element; the constant is `None` for a
     member no package extends (a core attribute, the `notes`/`annotation` children, a MathML
-    property).
+    property). The written prefix is the one the accessor writes when its body names no `NS_*`
+    constant but writes a prefixed attribute anyway (the `SbmlUnits` view writes `sbml:units`);
+    it is `None` for every other body, whose prefix `member_fact` derives from the constant.
     """
     if impl_trait:
         for path in rust_files(src_root):
@@ -550,27 +552,30 @@ def member_facts(
         raise SystemExit(
             f"`impl {type_name}` declares no `fn {accessor}` anywhere in the library"
         )
-    unique = sorted(set((name, constant or "") for _path, name, constant in facts))
+    unique = sorted(
+        set((name, constant or "", prefix or "") for _path, name, constant, prefix in facts)
+    )
     if len(unique) > 1:
         raise SystemExit(
             f"`fn {accessor}` of `{type_name}` writes more than one name or package: {unique}"
         )
-    name, constant = unique[0]
-    return name, constant or None
+    name, constant, prefix = unique[0]
+    return name, constant or None, prefix or None
 
 
-def fact_of(body: str, accessor: str, path: str) -> tuple[str, str | None]:
-    """The (name, namespace constant) one accessor body writes with."""
+def fact_of(body: str, accessor: str, path: str) -> tuple[str, str | None, str | None]:
+    """The (name, namespace constant, written prefix) one accessor body writes with."""
     if "SbmlUnits::new(" in body:
         # The `SbmlUnits` view (task A3): the accessor body names the view, and the attribute is
-        # the view's own `units`, which belongs to no package namespace (the class's module
-        # carries it, `mathml` in the manifest).
-        return "units", None
+        # the view's own `units`, which belongs to the SBML core namespace written with the
+        # conventional `sbml` prefix (the class's module carries it, `mathml`, in the manifest:
+        # the origin and the namespace of this attribute are different facts).
+        return "units", None, "sbml"
     for pattern in BODY_PATTERNS:
         match = pattern.search(body)
         if match is not None:
             constant = match.group(2) if match.re.groups >= 2 else None
-            return match.group(1), constant
+            return match.group(1), constant, None
     raise SystemExit(
         f"the body of `fn {accessor}` in {path} names no attribute or element the generator "
         "recognises; teach `BODY_PATTERNS` the helper it uses"
@@ -968,8 +973,9 @@ class WasmGenerator:
         self.list_names: set[str] = set()
         self.unknown: list[tuple[str, str]] = []
         self.expressed = 0
-        #: The (document name, package) of every manifest member, read from the accessor body.
-        self._fact_cache: dict[tuple[str, str, str], tuple[str, str]] = {}
+        #: The (document name, package, namespace prefix) of every manifest member, read from
+        #: the accessor body.
+        self._fact_cache: dict[tuple[str, str, str], tuple[str, str, str | None]] = {}
         #: The inherited members written once, in `inherited.rs`: key -> the member's lines, with
         #: the class's library path spelled `$t` and its JS name `$name` (see `render_class`).
         self.inherited: dict[str, list[str]] = {}
@@ -1084,14 +1090,22 @@ class WasmGenerator:
         path = next(path for path, name in self.classes.items() if name == js_name)
         return gw.rust_path(path)
 
-    def member_fact(self, plan: MemberPlan, owner: str) -> tuple[str, str]:
-        """The (document name, manifest package) of one manifest member of one class.
+    def member_fact(self, plan: MemberPlan, owner: str) -> tuple[str, str, str | None]:
+        """The (document name, manifest package, namespace prefix) of one manifest member.
 
         The name is the document spelling the accessor body writes (`"initialAmount"`, not
         `initial_amount`); the package is the one the body's `NS_*` constant denotes, or — when
         the body names none — the provenance the member has by declaration: a trait-provided
         member comes from the core trait (`SBase`, `SimpleSpeciesReference`, `Rule`), an inherent
-        one from the module of its class.
+        one from the module of its class. The namespace is the conventional prefix the written
+        attribute carries, read from the same `NS_*` constant: a package attribute is written
+        `prefix:local` (the package name is its prefix), while a core attribute — written
+        unprefixed, in no namespace — and a MathML attribute carry none. It is *not* derived from
+        the package: a core attribute of a package view (`FbcReaction.id`, package `fbc` by its
+        module) is unprefixed, and the `SbmlUnits` view writes `sbml:units` in the SBML core
+        namespace on a MathML element whose package is `mathml`. A name the accessor already
+        writes prefixed (`xsi:type`, whose `NS_LAYOUT` argument is the element package, not the
+        attribute's namespace) states its own prefix.
         """
         item = plan.item
         owner_js = self.classes[owner]
@@ -1099,7 +1113,7 @@ class WasmGenerator:
         accessor = item.path.rpartition("::")[2]
         key = (owner, accessor, item.impl_trait)
         if key not in self._fact_cache:
-            name, constant = member_facts(
+            name, constant, written_prefix = member_facts(
                 ps.DEFAULT_SRC, info.type_name, info.module, accessor, item.impl_trait
             )
             # The MathML namespace is not a package origin: a `math` child a package introduces
@@ -1112,7 +1126,15 @@ class WasmGenerator:
                 package = "core"
             else:
                 package = info.package
-            self._fact_cache[key] = (name, package)
+            if ":" in name:
+                namespace = name.split(":", 1)[0]
+            elif written_prefix is not None:
+                namespace = written_prefix
+            elif constant is not None and constant not in {"NS_SBML_CORE", "NS_MATHML"}:
+                namespace = NS_PACKAGE[constant]
+            else:
+                namespace = None
+            self._fact_cache[key] = (name, package, namespace)
         return self._fact_cache[key]
 
     def enum_spelling(self, value: str) -> list[str]:
@@ -1938,8 +1960,9 @@ class WasmGenerator:
             "//! `sbmlManifest()` describes every generated class as plain JSON data: the package of",
             "//! origin, the element identity (name, every recognized name, the namespaces of every",
             "//! level and version the library reads, the `xsi:type` when there is one), the",
-            "//! attributes with their JavaScript name, type, required flag and the package each",
-            "//! member comes from, the children and the lists. The per-member package is what lets",
+            "//! attributes with their JavaScript name, type, required flag, the package each",
+            "//! member comes from and the namespace prefix each attribute is written with, the",
+            "//! children and the lists. The per-member package is what lets",
             "//! the workbench show package attributes **only when the document declares that",
             "//! package** — the py-sys manifest merges every package's attributes into one class,",
             "//! this one keeps the origin. The result also carries the closed MathML operator and",
@@ -1948,7 +1971,8 @@ class WasmGenerator:
             "//! return), so a consumer reads them from the manifest alone.",
             "//!",
             "//! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]",
-            "//! declarations, the member package from the `NS_*` constant the accessor body writes,",
+            "//! declarations, the member package and namespace from the `NS_*` constant the",
+            "//! accessor body writes,",
             "//! the enumeration values from the `Display` implementation or the `strum` attributes.",
             "//! A fact the generator cannot read fails the run.",
             "//!",
@@ -2003,6 +2027,16 @@ class WasmGenerator:
         lines.append("    pub required: bool,")
         lines.append("    /// The package the member comes from (the origin the UI gates on).")
         lines.append("    pub package: &'static str,")
+        lines.append("    /// The namespace prefix the attribute is written with (`qual` for a qual")
+        lines.append("    /// attribute, `sbml` for the MathML `cn`'s `units`), or `None` when the")
+        lines.append("    /// attribute is written unprefixed, in no namespace (every core and MathML")
+        lines.append("    /// attribute). It is stated, not derived from `package`: the `cn` `units`")
+        lines.append("    /// has package `mathml` but namespace `sbml`, and a core attribute of a")
+        lines.append("    /// package view has a package namespace's prefix in neither field. The")
+        lines.append("    /// local name is the part of `name` after the `:` when `name` is already")
+        lines.append("    /// prefixed (`qual:id`, `xsi:type`); the written name is")
+        lines.append("    /// `namespace:local` when `namespace` is `Some`, else `local`.")
+        lines.append("    pub namespace: Option<&'static str>,")
         lines.append("}")
         lines.append("")
         lines.append("/// One child element of one class.")
@@ -2127,7 +2161,10 @@ class WasmGenerator:
         lines.append("///")
         lines.append("/// The schema is workbench spec section 5.5. Every entry carries the package")
         lines.append("/// of origin, so a consumer shows package attributes only when the document")
-        lines.append("/// declares that package. A reference attribute carries `refKind`, and the")
+        lines.append("/// declares that package, and every attribute carries its `namespace`")
+        lines.append("/// (the written prefix, or `null` when written unprefixed), so a consumer")
+        lines.append("/// writes the attribute as `namespace:local` without inferring it from")
+        lines.append("/// the package. A reference attribute carries `refKind`, and the")
         lines.append("/// `SId`-typed reference attributes carry the `SIdRef` type and (when the")
         lines.append("/// table states concrete targets) `refTargets` with `refTargetPackage`; the")
         lines.append("/// lookup is the library's reference table at run time (task A4). The array")
@@ -2221,6 +2258,14 @@ class WasmGenerator:
         lines.append("            set(&entry, \"type\", &type_);")
         lines.append("            set(&entry, \"required\", &JsValue::from_bool(attribute.required));")
         lines.append("            set(&entry, \"package\", &JsValue::from_str(attribute.package));")
+        lines.append("            set(")
+        lines.append("                &entry,")
+        lines.append("                \"namespace\",")
+        lines.append("                &match attribute.namespace {")
+        lines.append("                    Some(prefix) => JsValue::from_str(prefix),")
+        lines.append("                    None => JsValue::NULL,")
+        lines.append("                },")
+        lines.append("            );")
         lines.append("            if let Some(reference) = reference {")
         lines.append("                set(")
         lines.append("                    &entry,")
@@ -2309,18 +2354,22 @@ class WasmGenerator:
         lists = []
         # A package attribute whose local name a core attribute of the class also has (the qual
         # `Transition`'s `qual:id` and `qual:name` next to the core `id` and `name`) is written
-        # prefixed, so a consumer that keys the attributes by name keeps both.
+        # prefixed, so a consumer that keys the attributes by name keeps both. The prefix is the
+        # attribute's namespace, the written prefix — not its package, which a core attribute of
+        # a package view carries without being namespaced.
         property_facts = {
             id(plan): self.member_fact(plan, path)
             for plan in self.plans[path]
             if plan.kind == "property"
         }
-        core_names = {name for name, package in property_facts.values() if package == "core"}
+        core_names = {
+            name for name, package, _namespace in property_facts.values() if package == "core"
+        }
         for plan in self.plans[path]:
             if plan.kind == "property":
-                name, package = property_facts[id(plan)]
-                if package != "core" and name in core_names:
-                    name = f"{package}:{name}"
+                name, package, namespace = property_facts[id(plan)]
+                if namespace is not None and name in core_names:
+                    name = f"{namespace}:{name}"
                 value = plan.detail["value"]
                 if value in ENUM_VALUE_TYPES:
                     _module, manifest_name = ENUM_VALUE_TYPES[value]
@@ -2328,14 +2377,17 @@ class WasmGenerator:
                     type_ = f"ManifestType::Enum({rust_str(manifest_name)}, &[{', '.join(rust_str(v) for v in values)}])"
                 else:
                     type_ = f"ManifestType::Plain({rust_str(manifest_type_of(value))})"
+                namespace_literal = (
+                    f"Some({rust_str(namespace)})" if namespace is not None else "None"
+                )
                 attributes.append(
                     "    ManifestAttribute { "
                     f"name: {rust_str(name)}, js: {rust_str(camel(plan.item.path.rpartition('::')[2]))}, "
                     f"type_: {type_}, required: {str(plan.detail['required']).lower()}, "
-                    f"package: {rust_str(package)} }},"
+                    f"package: {rust_str(package)}, namespace: {namespace_literal} }},"
                 )
             elif plan.kind == "child":
-                name, package = self.member_fact(plan, path)
+                name, package, _namespace = self.member_fact(plan, path)
                 inner = plan.detail["inner"]
                 children.append(
                     "    ManifestChild { "
@@ -2343,7 +2395,7 @@ class WasmGenerator:
                     f"package: {rust_str(package)}, required: {str(plan.detail['required']).lower()} }},"
                 )
             elif plan.kind == "list":
-                name, package = self.member_fact(plan, path)
+                name, package, _namespace = self.member_fact(plan, path)
                 js_name = camel(plan.item.path.rpartition("::")[2])
                 # The workbench addresses a list by its content name: `listOfReactants` is
                 # `reactants` (workbench spec, section 5.5); an accessor without the `listOf`
@@ -2724,14 +2776,17 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "  },",
         "  \"attributes\": [",
         "    { \"name\": \"compartment\", \"js\": \"compartment\", \"type\": \"SIdRef\", \"required\": true,",
-        "      \"package\": \"core\", \"refKind\": \"SId\", \"refTargets\": [\"Compartment\"],",
-        "      \"refTargetPackage\": \"\" }   // a reference attribute (task A4): the table row's",
-        "                                    // targets, resolved to manifest class names",
+        "      \"package\": \"core\", \"namespace\": null, \"refKind\": \"SId\",",
+        "      \"refTargets\": [\"Compartment\"], \"refTargetPackage\": \"\" }  // a reference attribute",
+        "                                    // (task A4): the table row's targets, resolved to",
+        "                                    // manifest class names; written unprefixed",
         "    { \"name\": \"speciesType\", \"js\": \"speciesType\", \"type\": \"SIdRef\", \"required\": false,",
-        "      \"package\": \"multi\", \"refKind\": \"SId\", \"refTargets\": [\"SpeciesType\"],",
-        "      \"refTargetPackage\": \"multi\" }  // the origin: this attribute comes from the multi",
+        "      \"package\": \"multi\", \"namespace\": \"multi\", \"refKind\": \"SId\",",
+        "      \"refTargets\": [\"SpeciesType\"], \"refTargetPackage\": \"multi\" }  // the origin: this",
+        "                                    // attribute comes from the multi package, and is",
+        "                                    // written `multi:speciesType`",
         "    { \"name\": \"initialAmount\", \"js\": \"initialAmount\", \"type\": \"double\", \"required\": false,",
-        "      \"package\": \"core\" }         // a plain value: no refKind, no refTargets",
+        "      \"package\": \"core\", \"namespace\": null }  // a plain value: no refKind, no refTargets",
         "    // an enumeration: { \"type\": { \"type\": \"enum\", \"name\": \"Sign\", \"values\": [\"…\"] } }",
         "  ],",
         "  \"children\": [ { \"name\": \"kineticLaw\", \"class\": \"KineticLaw\", \"package\": \"core\",",
@@ -2760,6 +2815,17 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "  plus `mathml` for the MathML element layer — `mathml` is not an SBML package, so a",
         "  consumer gates only the SBML names on package declarations and shows `mathml` members",
         "  unconditionally.",
+        "* **An attribute's `namespace` is the prefix it is written with**, read from the same",
+        "  `NS_*` constant as its `package` — but stated, not derived from it. It is the package",
+        "  prefix for a package attribute (`\"multi\"` for `speciesType`, written",
+        "  `multi:speciesType` even when `name` is the bare local name), and `null` for an",
+        "  attribute written unprefixed, in no namespace: every core attribute (including a core",
+        "  attribute of a package view, whose `package` is the view's module) and every MathML",
+        "  attribute. The one attribute whose namespace is neither its package nor `null` is the",
+        "  MathML `cn`'s `units`: package `mathml`, namespace `\"sbml\"`, written `sbml:units` in",
+        "  the SBML core namespace. `xsi:type` states `\"xsi\"` (its name already carries the",
+        "  prefix). To write an attribute, take the local name (the part of `name` after the `:`",
+        "  when `name` is prefixed) and prefix it with `namespace` when that is not `null`.",
         "* **Reference attributes are marked from the library's reference table** (task A4). An",
         "  attribute whose (element tag, attribute name) pair is a row of the library's",
         "  `references` table (spec section 6.2) carries a `refKind` — `\"SId\"`, `\"UnitSId\"` or",

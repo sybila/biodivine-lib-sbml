@@ -16,8 +16,9 @@
 //! `sbmlManifest()` describes every generated class as plain JSON data: the package of
 //! origin, the element identity (name, every recognized name, the namespaces of every
 //! level and version the library reads, the `xsi:type` when there is one), the
-//! attributes with their JavaScript name, type, required flag and the package each
-//! member comes from, the children and the lists. The per-member package is what lets
+//! attributes with their JavaScript name, type, required flag, the package each
+//! member comes from and the namespace prefix each attribute is written with, the
+//! children and the lists. The per-member package is what lets
 //! the workbench show package attributes **only when the document declares that
 //! package** — the py-sys manifest merges every package's attributes into one class,
 //! this one keeps the origin. The result also carries the closed MathML operator and
@@ -26,7 +27,8 @@
 //! return), so a consumer reads them from the manifest alone.
 //!
 //! The facts are read, not hand-written: the identity from the `#[sbml_object(..)]
-//! declarations, the member package from the `NS_*` constant the accessor body writes,
+//! declarations, the member package and namespace from the `NS_*` constant the
+//! accessor body writes,
 //! the enumeration values from the `Display` implementation or the `strum` attributes.
 //! A fact the generator cannot read fails the run.
 //!
@@ -80,6 +82,16 @@ pub struct ManifestAttribute {
     pub required: bool,
     /// The package the member comes from (the origin the UI gates on).
     pub package: &'static str,
+    /// The namespace prefix the attribute is written with (`qual` for a qual
+    /// attribute, `sbml` for the MathML `cn`'s `units`), or `None` when the
+    /// attribute is written unprefixed, in no namespace (every core and MathML
+    /// attribute). It is stated, not derived from `package`: the `cn` `units`
+    /// has package `mathml` but namespace `sbml`, and a core attribute of a
+    /// package view has a package namespace's prefix in neither field. The
+    /// local name is the part of `name` after the `:` when `name` is already
+    /// prefixed (`qual:id`, `xsi:type`); the written name is
+    /// `namespace:local` when `namespace` is `Some`, else `local`.
+    pub namespace: Option<&'static str>,
 }
 
 /// One child element of one class.
@@ -160,6 +172,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -167,6 +180,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -174,6 +188,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -181,6 +196,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -188,6 +204,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -276,6 +293,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -283,6 +301,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -290,6 +309,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -297,6 +317,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -304,6 +325,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -386,6 +408,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -393,6 +416,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -400,6 +424,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -407,6 +432,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -414,6 +440,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -496,6 +523,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -503,6 +531,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -510,6 +539,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -517,6 +547,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -524,6 +555,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -612,6 +644,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -619,6 +652,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -626,6 +660,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -633,6 +668,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -640,6 +676,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -721,6 +758,7 @@ pub static MANIFEST: &[ManifestClass] = &[
             type_: ManifestType::Plain("String"),
             required: false,
             package: "mathml",
+            namespace: None,
         }],
         children: &[],
         lists: &[],
@@ -740,6 +778,7 @@ pub static MANIFEST: &[ManifestClass] = &[
             type_: ManifestType::Plain("String"),
             required: false,
             package: "mathml",
+            namespace: None,
         }],
         children: &[],
         lists: &[],
@@ -773,6 +812,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -780,6 +820,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -787,6 +828,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -794,6 +836,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -801,6 +844,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "variable",
@@ -808,6 +852,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -896,6 +941,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -903,6 +949,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -910,6 +957,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -917,6 +965,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -924,6 +973,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1019,6 +1069,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1026,6 +1077,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1033,6 +1085,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1040,6 +1093,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1047,6 +1101,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1129,6 +1184,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1136,6 +1192,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1143,6 +1200,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1150,6 +1208,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1157,6 +1216,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1244,6 +1304,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "changedBy",
@@ -1251,6 +1312,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: true,
                 package: "req",
+                namespace: Some("req"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1258,6 +1320,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "req",
+                namespace: Some("req"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1265,6 +1328,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1272,6 +1336,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "req",
+                namespace: Some("req"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1279,6 +1344,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "viableWithoutChange",
@@ -1286,6 +1352,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "req",
+                namespace: Some("req"),
             },
         ],
         children: &[
@@ -1368,6 +1435,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "mathml",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "representationType",
@@ -1375,6 +1443,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("RepresentationType", &["sum", "numericValue"]),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "speciesReference",
@@ -1382,6 +1451,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
         ],
         children: &[],
@@ -1403,6 +1473,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("CnType", &["real", "integer", "rational", "e-notation"]),
                 required: false,
                 package: "mathml",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -1410,6 +1481,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "mathml",
+                namespace: Some("sbml"),
             },
         ],
         children: &[],
@@ -1431,6 +1503,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartmentType",
@@ -1438,6 +1511,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "constant",
@@ -1445,6 +1519,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -1452,6 +1527,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "isType",
@@ -1459,6 +1535,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1466,6 +1543,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1473,6 +1551,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1480,6 +1559,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "size",
@@ -1487,6 +1567,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "spatialDimensions",
@@ -1494,6 +1575,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -1501,6 +1583,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1597,6 +1680,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -1604,6 +1688,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1611,6 +1696,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1618,6 +1704,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -1625,6 +1712,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -1632,6 +1720,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "order",
@@ -1639,6 +1728,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1646,6 +1736,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1734,6 +1825,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -1741,6 +1833,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1748,6 +1841,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1755,6 +1849,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1762,6 +1857,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1769,6 +1865,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1851,6 +1948,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -1858,6 +1956,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -1865,6 +1964,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -1872,6 +1972,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -1879,6 +1980,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -1973,6 +2075,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "mathml",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "encoding",
@@ -1980,6 +2083,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "mathml",
+                namespace: None,
             },
         ],
         children: &[],
@@ -2001,6 +2105,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2008,6 +2113,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2015,6 +2121,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2022,6 +2129,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2029,6 +2137,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "xsi:type",
@@ -2036,6 +2145,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("LayoutXsiType", &["CubicBezier", "LineSegment"]),
                 required: true,
                 package: "layout",
+                namespace: Some("xsi"),
             },
         ],
         children: &[
@@ -2142,6 +2252,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2149,6 +2260,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2156,6 +2268,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2163,6 +2276,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2170,6 +2284,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -2259,6 +2374,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2266,6 +2382,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2273,6 +2390,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2280,6 +2398,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "resultLevel",
@@ -2287,6 +2406,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2294,6 +2414,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -2389,6 +2510,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2396,6 +2518,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2403,6 +2526,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2410,6 +2534,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2417,6 +2542,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -2505,6 +2631,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2512,6 +2639,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2519,6 +2647,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2526,6 +2655,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2533,6 +2663,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -2615,6 +2746,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -2622,6 +2754,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2629,6 +2762,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2636,6 +2770,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2643,6 +2778,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2650,6 +2786,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "size",
@@ -2657,6 +2794,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
         ],
         children: &[
@@ -2739,6 +2877,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "depth",
@@ -2746,6 +2885,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "height",
@@ -2753,6 +2893,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2760,6 +2901,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2767,6 +2909,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2774,6 +2917,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2781,6 +2925,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "width",
@@ -2788,6 +2933,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
         ],
         children: &[
@@ -2870,6 +3016,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2877,6 +3024,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "index",
@@ -2884,6 +3032,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -2891,6 +3040,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -2898,6 +3048,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -2905,6 +3056,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -2987,6 +3139,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -2994,6 +3147,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3001,6 +3155,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3008,6 +3163,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3015,6 +3171,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -3104,6 +3261,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3111,6 +3269,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "idRef",
@@ -3118,6 +3277,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3125,6 +3285,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaIdRef",
@@ -3132,6 +3293,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "name",
@@ -3139,6 +3301,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3146,6 +3309,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -3228,6 +3392,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -3235,6 +3400,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3242,6 +3408,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3249,6 +3416,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3256,6 +3424,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3263,6 +3432,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "useValuesFromTriggerTime",
@@ -3270,6 +3440,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -3384,6 +3555,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3391,6 +3563,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3398,6 +3571,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3405,6 +3579,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3412,6 +3587,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "variable",
@@ -3419,6 +3595,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -3507,6 +3684,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3514,6 +3692,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "md5",
@@ -3521,6 +3700,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3528,6 +3708,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "modelRef",
@@ -3535,6 +3716,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "name",
@@ -3542,6 +3724,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3549,6 +3732,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "source",
@@ -3556,6 +3740,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
         ],
         children: &[
@@ -3638,6 +3823,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3645,6 +3831,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "lowerFluxBound",
@@ -3652,6 +3839,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3659,6 +3847,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3666,6 +3855,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3673,6 +3863,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "upperFluxBound",
@@ -3680,6 +3871,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
         ],
         children: &[
@@ -3768,6 +3960,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "charge",
@@ -3775,6 +3968,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "chemicalFormula",
@@ -3782,6 +3976,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3789,6 +3984,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3796,6 +3992,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3803,6 +4000,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3810,6 +4008,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -3892,6 +4091,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "coefficient",
@@ -3899,6 +4099,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "id",
@@ -3906,6 +4107,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -3913,6 +4115,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -3920,6 +4123,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "reaction",
@@ -3927,6 +4131,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -3934,6 +4139,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4016,6 +4222,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4023,6 +4230,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4030,6 +4238,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4037,6 +4246,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4044,6 +4254,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4138,6 +4349,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4145,6 +4357,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4152,6 +4365,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4159,6 +4373,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "resultLevel",
@@ -4166,6 +4381,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4173,6 +4389,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4261,6 +4478,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -4268,6 +4486,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4275,6 +4494,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "label",
@@ -4282,6 +4502,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4289,6 +4510,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4296,6 +4518,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4303,6 +4526,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4385,6 +4609,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4392,6 +4617,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4399,6 +4625,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4406,6 +4633,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4413,6 +4641,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4515,6 +4744,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "geneProduct",
@@ -4522,6 +4752,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4529,6 +4760,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4536,6 +4768,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4543,6 +4776,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4550,6 +4784,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4632,6 +4867,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4639,6 +4875,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4646,6 +4883,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -4653,6 +4891,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -4660,6 +4899,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "reference",
@@ -4667,6 +4907,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4674,6 +4915,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4791,6 +5033,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4798,6 +5041,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4805,6 +5049,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -4812,6 +5057,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -4819,6 +5065,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4826,6 +5073,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -4914,6 +5162,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -4921,6 +5170,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "kind",
@@ -4931,6 +5181,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 ),
                 required: true,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -4938,6 +5189,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -4945,6 +5197,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -4952,6 +5205,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5041,6 +5295,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "bindingSite2",
@@ -5048,6 +5303,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -5055,6 +5311,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5062,6 +5319,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5069,6 +5327,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5076,6 +5335,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5083,6 +5343,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5165,6 +5426,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -5172,6 +5434,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5179,6 +5442,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5186,6 +5450,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5193,6 +5458,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "referencedAttribute",
@@ -5200,6 +5466,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "arrays",
+                namespace: Some("arrays"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5207,6 +5474,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5295,6 +5563,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5302,6 +5571,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5309,6 +5579,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5316,6 +5587,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5323,6 +5595,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "symbol",
@@ -5330,6 +5603,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5418,6 +5692,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -5425,6 +5700,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -5432,6 +5708,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5439,6 +5716,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5446,6 +5724,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "reversible",
@@ -5453,6 +5732,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: false,
                 package: "multi",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5460,6 +5740,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5542,6 +5823,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5549,6 +5831,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5556,6 +5839,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5563,6 +5847,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5570,6 +5855,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5678,6 +5964,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5685,6 +5972,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5692,6 +5980,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5699,6 +5988,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5706,6 +5996,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -5822,6 +6113,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5829,6 +6121,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5836,6 +6129,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5843,6 +6137,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5850,6 +6145,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "xsi:type",
@@ -5857,6 +6153,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("LayoutXsiType", &["CubicBezier", "LineSegment"]),
                 required: true,
                 package: "layout",
+                namespace: Some("xsi"),
             },
         ],
         children: &[
@@ -5963,6 +6260,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -5970,6 +6268,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -5977,6 +6276,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -5984,6 +6284,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -5991,6 +6292,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -5998,6 +6300,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "value",
@@ -6005,6 +6308,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6113,6 +6417,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -6120,6 +6425,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "idRef",
@@ -6127,6 +6433,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6134,6 +6441,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaIdRef",
@@ -6141,6 +6449,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "name",
@@ -6148,6 +6457,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "groups",
+                namespace: Some("groups"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6155,6 +6465,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6237,6 +6548,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -6244,6 +6556,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "conversionFactor",
@@ -6251,6 +6564,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "extentUnits",
@@ -6258,6 +6572,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -6265,6 +6580,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "lengthUnits",
@@ -6272,6 +6588,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6279,6 +6596,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -6286,6 +6604,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6293,6 +6612,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "strict",
@@ -6300,6 +6620,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "substanceUnits",
@@ -6307,6 +6628,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "timeUnits",
@@ -6314,6 +6636,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "volumeUnits",
@@ -6321,6 +6644,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6536,6 +6860,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -6543,6 +6868,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6550,6 +6876,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -6557,6 +6884,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6564,6 +6892,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6646,6 +6975,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartmentReference",
@@ -6653,6 +6983,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -6660,6 +6991,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6667,6 +6999,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -6674,6 +7007,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6681,6 +7015,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "species",
@@ -6688,6 +7023,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6770,6 +7106,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -6777,6 +7114,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6784,6 +7122,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -6791,6 +7130,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6798,6 +7138,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -6880,6 +7221,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("FbcType", &["maximize", "minimize"]),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -6887,6 +7229,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -6894,6 +7237,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -6901,6 +7245,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -6908,6 +7253,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "fbc",
+                namespace: Some("fbc"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -6915,6 +7261,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7004,6 +7351,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7011,6 +7359,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7018,6 +7367,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7025,6 +7375,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7032,6 +7383,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7127,6 +7479,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("BindingStatus", &["bound", "unbound", "either"]),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -7134,6 +7487,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "component",
@@ -7141,6 +7495,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7148,6 +7503,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7155,6 +7511,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7162,6 +7519,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7169,6 +7527,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7251,6 +7610,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "constant",
@@ -7258,6 +7618,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -7265,6 +7626,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7272,6 +7634,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7279,6 +7642,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7286,6 +7650,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -7293,6 +7658,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "value",
@@ -7300,6 +7666,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7408,6 +7775,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7415,6 +7783,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7422,6 +7791,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7429,6 +7799,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7436,6 +7807,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "x",
@@ -7443,6 +7815,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "y",
@@ -7450,6 +7823,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "z",
@@ -7457,6 +7831,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
         ],
         children: &[
@@ -7539,6 +7914,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7546,6 +7922,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7553,6 +7930,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7560,6 +7938,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7567,6 +7946,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7649,6 +8029,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7656,6 +8037,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7663,6 +8045,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7670,6 +8053,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "numericValue",
@@ -7677,6 +8061,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7684,6 +8069,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7766,6 +8152,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7773,6 +8160,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7780,6 +8168,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7787,6 +8176,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7794,6 +8184,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -7882,6 +8273,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -7889,6 +8281,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -7896,6 +8289,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -7903,6 +8297,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "qualitativeSpecies",
@@ -7910,6 +8305,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -7917,6 +8313,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sign",
@@ -7924,6 +8321,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("Sign", &["positive", "negative", "dual", "unknown"]),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "thresholdLevel",
@@ -7931,6 +8329,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "transitionEffect",
@@ -7938,6 +8337,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("TransitionInputEffect", &["none", "consumption"]),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
         ],
         children: &[
@@ -8020,6 +8420,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8027,6 +8428,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8034,6 +8436,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -8041,6 +8444,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "outputLevel",
@@ -8048,6 +8452,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "qualitativeSpecies",
@@ -8055,6 +8460,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8062,6 +8468,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "transitionEffect",
@@ -8072,6 +8479,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 ),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
         ],
         children: &[
@@ -8154,6 +8562,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -8161,6 +8570,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "constant",
@@ -8168,6 +8578,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8175,6 +8586,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "initialLevel",
@@ -8182,6 +8594,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "maxLevel",
@@ -8189,6 +8602,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8196,6 +8610,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -8203,6 +8618,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8210,6 +8626,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -8292,6 +8709,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8299,6 +8717,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8306,6 +8725,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -8313,6 +8733,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8320,6 +8741,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "variable",
@@ -8327,6 +8749,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -8415,6 +8838,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -8422,6 +8846,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -8429,6 +8854,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "isIntraSpeciesReaction",
@@ -8436,6 +8862,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8443,6 +8870,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -8450,6 +8878,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "reversible",
@@ -8457,6 +8886,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8464,6 +8894,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -8573,6 +9004,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8580,6 +9012,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8587,6 +9020,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -8594,6 +9028,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -8601,6 +9036,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "reaction",
@@ -8608,6 +9044,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8615,6 +9052,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -8716,6 +9154,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "glyph",
@@ -8723,6 +9162,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8730,6 +9170,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8737,6 +9178,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -8744,6 +9186,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -8751,6 +9194,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "reference",
@@ -8758,6 +9202,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "role",
@@ -8765,6 +9210,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8772,6 +9218,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -8866,6 +9313,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -8873,6 +9321,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -8880,6 +9329,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -8887,6 +9337,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -8894,6 +9345,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "submodelRef",
@@ -8901,6 +9353,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
         ],
         children: &[
@@ -8983,6 +9436,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "conversionFactor",
@@ -8990,6 +9444,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "deletion",
@@ -8997,6 +9452,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9004,6 +9460,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9011,6 +9468,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9018,6 +9476,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9025,6 +9484,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "submodelRef",
@@ -9032,6 +9492,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
         ],
         children: &[
@@ -9114,6 +9575,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9121,6 +9583,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "idRef",
@@ -9128,6 +9591,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9135,6 +9599,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaIdRef",
@@ -9142,6 +9607,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "name",
@@ -9149,6 +9615,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "portRef",
@@ -9156,6 +9623,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9163,6 +9631,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "unitRef",
@@ -9170,6 +9639,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
         ],
         children: &[
@@ -9257,6 +9727,7 @@ pub static MANIFEST: &[ManifestClass] = &[
             type_: ManifestType::Plain("String"),
             required: false,
             package: "mathml",
+            namespace: None,
         }],
         children: &[],
         lists: &[],
@@ -9290,6 +9761,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9297,6 +9769,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9304,6 +9777,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9311,6 +9785,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9318,6 +9793,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "spatialIndex",
@@ -9325,6 +9801,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "variable",
@@ -9332,6 +9809,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
         ],
         children: &[
@@ -9414,6 +9892,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "cboTerm",
@@ -9421,6 +9900,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -9428,6 +9908,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "constant",
@@ -9435,6 +9916,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "conversionFactor",
@@ -9442,6 +9924,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "hasOnlySubstanceUnits",
@@ -9449,6 +9932,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -9456,6 +9940,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "initialAmount",
@@ -9463,6 +9948,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "initialConcentration",
@@ -9470,6 +9956,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9477,6 +9964,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9484,6 +9972,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9491,6 +9980,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "speciesType",
@@ -9498,6 +9988,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "substanceUnits",
@@ -9505,6 +9996,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -9601,6 +10093,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "component",
@@ -9608,6 +10101,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9615,6 +10109,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9622,6 +10117,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9629,6 +10125,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "occur",
@@ -9636,6 +10133,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9643,6 +10141,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "speciesFeatureType",
@@ -9650,6 +10149,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
         ],
         children: &[
@@ -9739,6 +10239,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9746,6 +10247,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9753,6 +10255,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9760,6 +10263,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "occur",
@@ -9767,6 +10271,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9774,6 +10279,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -9863,6 +10369,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9870,6 +10377,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9877,6 +10385,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -9884,6 +10393,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -9891,6 +10401,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "value",
@@ -9898,6 +10409,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
         ],
         children: &[
@@ -9980,6 +10492,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -9987,6 +10500,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -9994,6 +10508,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -10001,6 +10516,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -10008,6 +10524,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10015,6 +10532,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "species",
@@ -10022,6 +10540,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
         ],
         children: &[
@@ -10110,6 +10629,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartmentReference",
@@ -10117,6 +10637,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "constant",
@@ -10124,6 +10645,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -10131,6 +10653,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10138,6 +10661,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10145,6 +10669,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10152,6 +10677,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "species",
@@ -10159,6 +10685,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "stoichiometry",
@@ -10166,6 +10693,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -10255,6 +10783,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10262,6 +10791,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10269,6 +10799,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -10276,6 +10807,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -10283,6 +10815,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "role",
@@ -10302,6 +10835,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 ),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10309,6 +10843,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "speciesGlyph",
@@ -10316,6 +10851,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "speciesReference",
@@ -10323,6 +10859,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
         ],
         children: &[
@@ -10417,6 +10954,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartment",
@@ -10424,6 +10962,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10431,6 +10970,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10438,6 +10978,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10445,6 +10986,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10452,6 +10994,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -10562,6 +11105,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "component",
@@ -10569,6 +11113,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10576,6 +11121,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "identifyingParent",
@@ -10583,6 +11129,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10590,6 +11137,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10597,6 +11145,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10604,6 +11153,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -10686,6 +11236,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10693,6 +11244,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10700,6 +11252,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10707,6 +11260,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "productComponent",
@@ -10714,6 +11268,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "reactant",
@@ -10721,6 +11276,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "reactantComponent",
@@ -10728,6 +11284,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10735,6 +11292,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -10817,6 +11375,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "compartmentReference",
@@ -10824,6 +11383,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10831,6 +11391,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10838,6 +11399,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10845,6 +11407,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10852,6 +11415,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "speciesType",
@@ -10859,6 +11423,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
         ],
         children: &[
@@ -10941,6 +11506,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "component",
@@ -10948,6 +11514,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "id",
@@ -10955,6 +11522,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -10962,6 +11530,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -10969,6 +11538,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "relation",
@@ -10976,6 +11546,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Enum("Relation", &["and", "or", "not"]),
                 required: true,
                 package: "multi",
+                namespace: Some("multi"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -10983,6 +11554,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -11065,6 +11637,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "extentConversionFactor",
@@ -11072,6 +11645,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11079,6 +11653,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11086,6 +11661,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "modelRef",
@@ -11093,6 +11669,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "name",
@@ -11100,6 +11677,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11107,6 +11685,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "timeConversionFactor",
@@ -11114,6 +11693,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "comp",
+                namespace: Some("comp"),
             },
         ],
         children: &[
@@ -11203,6 +11783,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "graphicalObject",
@@ -11210,6 +11791,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11217,6 +11799,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11224,6 +11807,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaidRef",
@@ -11231,6 +11815,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "name",
@@ -11238,6 +11823,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "originOfText",
@@ -11245,6 +11831,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11252,6 +11839,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "text",
@@ -11259,6 +11847,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "layout",
+                namespace: Some("layout"),
             },
         ],
         children: &[
@@ -11347,6 +11936,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11354,6 +11944,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11361,6 +11952,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -11368,6 +11960,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "qual:id",
@@ -11375,6 +11968,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "qual:name",
@@ -11382,6 +11976,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "qual",
+                namespace: Some("qual"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11389,6 +11984,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -11492,6 +12088,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11499,6 +12096,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "initialValue",
@@ -11506,6 +12104,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11513,6 +12112,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -11520,6 +12120,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "persistent",
@@ -11527,6 +12128,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("bool"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11534,6 +12136,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -11622,6 +12225,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "definitionURL",
@@ -11629,6 +12233,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11636,6 +12241,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "type",
@@ -11643,6 +12249,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: true,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11650,6 +12257,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -11657,6 +12265,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11664,6 +12273,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -11671,6 +12281,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "value",
@@ -11678,6 +12289,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "var",
@@ -11685,6 +12297,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
         ],
         children: &[
@@ -11780,6 +12393,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "definitionURL",
@@ -11787,6 +12401,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11794,6 +12409,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "type",
@@ -11801,6 +12417,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: true,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11808,6 +12425,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -11815,6 +12433,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -11822,6 +12441,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "units",
@@ -11829,6 +12449,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "value",
@@ -11836,6 +12457,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "valueLower",
@@ -11843,6 +12465,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "valueUpper",
@@ -11850,6 +12473,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "var",
@@ -11857,6 +12481,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "varLower",
@@ -11864,6 +12489,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "varUpper",
@@ -11871,6 +12497,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
         ],
         children: &[
@@ -11979,6 +12606,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -11986,6 +12614,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "metaid",
@@ -11993,6 +12622,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -12000,6 +12630,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "distrib",
+                namespace: Some("distrib"),
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -12007,6 +12638,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -12096,6 +12728,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "exponent",
@@ -12103,6 +12736,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "id",
@@ -12110,6 +12744,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "kind",
@@ -12154,6 +12789,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 ),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -12161,6 +12797,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "multiplier",
@@ -12168,6 +12805,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("double"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -12175,6 +12813,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -12182,6 +12821,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "scale",
@@ -12189,6 +12829,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("u32"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -12271,6 +12912,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "dyn",
+                namespace: Some("dyn"),
             },
             ManifestAttribute {
                 name: "id",
@@ -12278,6 +12920,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SId"),
                 required: true,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "metaid",
@@ -12285,6 +12928,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("MetaId"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "name",
@@ -12292,6 +12936,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("String"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
             ManifestAttribute {
                 name: "sboTerm",
@@ -12299,6 +12944,7 @@ pub static MANIFEST: &[ManifestClass] = &[
                 type_: ManifestType::Plain("SboTerm"),
                 required: false,
                 package: "core",
+                namespace: None,
             },
         ],
         children: &[
@@ -12430,7 +13076,10 @@ fn ref_target_class(tag: &str, package: &str) -> String {
 ///
 /// The schema is workbench spec section 5.5. Every entry carries the package
 /// of origin, so a consumer shows package attributes only when the document
-/// declares that package. A reference attribute carries `refKind`, and the
+/// declares that package, and every attribute carries its `namespace`
+/// (the written prefix, or `null` when written unprefixed), so a consumer
+/// writes the attribute as `namespace:local` without inferring it from
+/// the package. A reference attribute carries `refKind`, and the
 /// `SId`-typed reference attributes carry the `SIdRef` type and (when the
 /// table states concrete targets) `refTargets` with `refTargetPackage`; the
 /// lookup is the library's reference table at run time (task A4). The array
@@ -12524,6 +13173,14 @@ pub fn sbml_manifest() -> js_sys::Array {
             set(&entry, "type", &type_);
             set(&entry, "required", &JsValue::from_bool(attribute.required));
             set(&entry, "package", &JsValue::from_str(attribute.package));
+            set(
+                &entry,
+                "namespace",
+                &match attribute.namespace {
+                    Some(prefix) => JsValue::from_str(prefix),
+                    None => JsValue::NULL,
+                },
+            );
             if let Some(reference) = reference {
                 set(
                     &entry,

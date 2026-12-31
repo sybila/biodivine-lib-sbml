@@ -3,7 +3,7 @@
 //! not through the Rust rows they are built from.
 //!
 //! The test asserts the schema of section 5.5 (class, package, element with name and namespaces,
-//! attributes with js name, type and per-member package, children, lists), the reference schema
+//! attributes with js name, type, per-member package and namespace, children, lists), the reference schema
 //! of task A4 (`refKind` on the table's rows, the `SIdRef` type and the `refTargets` of the
 //! reference attributes — the A2 convention that carried no `refTargets` at all is deliberately
 //! inverted here, and the plain-`SId` side of the convention is still asserted: a value attribute
@@ -103,6 +103,26 @@ fn the_manifest_follows_the_schema_of_the_specification() {
                     .is_empty(),
                 "{class}.{name}: the attribute carries the package of its origin"
             );
+            // Every attribute states its namespace explicitly: the written prefix, or
+            // `null` when written unprefixed. A name that already carries a prefix
+            // (`qual:id`, `xsi:type`) states that same prefix in `namespace`.
+            let namespace = js_sys::Reflect::get(&attribute, &"namespace".into())
+                .unwrap_or_else(|_| panic!("{class}.{name}: namespace field is missing"));
+            let namespace_is_valid = namespace.is_null()
+                || namespace
+                    .as_string()
+                    .is_some_and(|prefix| !prefix.is_empty());
+            assert!(
+                namespace_is_valid,
+                "{class}.{name}: the namespace is null or a non-empty prefix"
+            );
+            if let Some((prefix, _local)) = name.split_once(':') {
+                assert_eq!(
+                    namespace.as_string().as_deref(),
+                    Some(prefix),
+                    "{class}.{name}: a prefixed name states its prefix in `namespace`"
+                );
+            }
             let type_ = js_sys::Reflect::get(&attribute, &"type".into())
                 .expect("every attribute has a type");
             if let Some(scalar) = type_.as_string() {
@@ -298,6 +318,75 @@ fn the_manifest_carries_the_math_operator_and_constant_sets() {
     assert!(spelled(&constants).contains(&"pi".to_string()));
     // The named properties do not change the array shape: the class objects alone count.
     assert!(manifest.length() > 100, "the class objects still count");
+}
+
+/// Every attribute states the namespace prefix it is written with, instead of leaving a
+/// consumer to infer it from the package: a package attribute carries its package prefix
+/// (written `prefix:local` even when `name` is the bare local name), a core or MathML
+/// attribute is `null` (written unprefixed), and the MathML `cn`'s `units` — package
+/// `mathml`, written `sbml:units` in the SBML core namespace — is `"sbml"`. The namespace
+/// is not the package: a core attribute of a package view (`FbcReaction.id`, package `fbc`
+/// by its module) is `null`, and `xsi:type` is `"xsi"`, not the `layout` of its accessor's
+/// element package.
+#[wasm_bindgen_test]
+fn the_manifest_states_each_attribute_s_namespace() {
+    let manifest = sbml_manifest();
+    // (class, attribute name, expected package, expected namespace)
+    for (class, name, package, namespace) in [
+        // The case the field exists for: `mathml` origin, `sbml` namespace.
+        ("Cn", "units", "mathml", Some("sbml")),
+        // A MathML attribute written unprefixed, on the same class.
+        ("Cn", "type", "mathml", None),
+        ("Ci", "definitionURL", "mathml", None),
+        // A package attribute of a MathML class, written prefixed.
+        ("Ci", "speciesReference", "multi", Some("multi")),
+        // Core attributes are written unprefixed.
+        ("Species", "compartment", "core", None),
+        ("Species", "id", "core", None),
+        // Package attributes carry their prefix even when `name` is bare.
+        ("Species", "speciesType", "multi", Some("multi")),
+        (
+            "SpeciesReference",
+            "compartmentReference",
+            "multi",
+            Some("multi"),
+        ),
+        ("FbcReaction", "lowerFluxBound", "fbc", Some("fbc")),
+        // A core attribute of a package view: package by module, namespace none.
+        ("FbcReaction", "id", "fbc", None),
+        // The trait-provided `dyn` attribute on every `SBase`.
+        ("Species", "cboTerm", "dyn", Some("dyn")),
+        // Collision-prefixed names state their prefix twice, consistently.
+        ("Transition", "qual:id", "qual", Some("qual")),
+        ("Transition", "id", "core", None),
+        // The already-prefixed name states its own prefix.
+        ("LineSegment", "xsi:type", "layout", Some("xsi")),
+    ] {
+        let Some(entry) = class_entry(&manifest, class) else {
+            panic!("{class} is a class")
+        };
+        let Some(attribute) = attribute_entry(&entry, name) else {
+            panic!("{class} has {name}")
+        };
+        assert_eq!(
+            string_field(&attribute, "package").as_deref(),
+            Some(package),
+            "{class}.{name}: package"
+        );
+        assert_eq!(
+            namespace_field(&attribute).as_deref(),
+            namespace,
+            "{class}.{name}: namespace"
+        );
+    }
+    log("the manifest states each attribute's namespace");
+}
+
+/// The `namespace` field of an attribute: the prefix, or `None` when the field is `null`.
+fn namespace_field(attribute: &JsValue) -> Option<String> {
+    js_sys::Reflect::get(attribute, &"namespace".into())
+        .ok()
+        .and_then(|it| it.as_string())
 }
 
 /// The positive side of task A4: the manifest carries the reference table's targets for the
