@@ -377,9 +377,11 @@ fn the_registry_is_complete_for_the_dispatch_order() {
     }
 }
 
-/// Every value of a document-spelling enumeration is in its `ALL`, and every value of its
-/// `ALL` spells and parses back. This is the data the binding generators read for
-/// enumeration values, so the list and the spelling must agree by construction of the test.
+/// Every value of an enumeration's `ALL` spells and parses back.
+///
+/// This checks the spelling of the values `ALL` lists; it does not check that `ALL` lists
+/// every variant. Completeness is pinned independently, against the declarations, by
+/// [`every_enumerations_all_lists_every_declared_variant_in_order`].
 fn check_all<T>(name: &str, all: &[T])
 where
     T: Clone + std::fmt::Debug + std::fmt::Display + PartialEq + crate::xml::XmlPropertyType,
@@ -404,7 +406,7 @@ where
 }
 
 #[test]
-fn every_document_spelling_enumeration_lists_all_its_values() {
+fn every_value_of_an_enumerations_all_spells_and_parses_back() {
     use crate::constraint::FbcType;
     use crate::core::BaseUnit;
     use crate::groups::GroupKind;
@@ -424,4 +426,117 @@ fn every_document_spelling_enumeration_lists_all_its_values() {
     check_all("Sign", Sign::ALL);
     check_all("TransitionInputEffect", TransitionInputEffect::ALL);
     check_all("TransitionOutputEffect", TransitionOutputEffect::ALL);
+}
+
+/// The variants of `pub enum <name>` in the source tree, in declaration order.
+///
+/// The scan is line-based, like the declaration scan above: a variant is a line of the
+/// form `Variant,` inside the enum body (doc comments and `#[strum(..)]` attributes sit
+/// above it), and the body ends at the first `}` in column 0. Exactly one declaration
+/// of each enumeration is expected; a second one fails the test rather than merging.
+fn declared_variants(root: &Path, name: &str) -> Vec<String> {
+    let mut found: Option<Vec<String>> = None;
+    for path in rust_sources(root) {
+        let source = std::fs::read_to_string(&path).expect("A readable Rust source.");
+        let lines: Vec<&str> = source.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            if line.trim() != format!("pub enum {name} {{") {
+                continue;
+            }
+            assert!(found.is_none(), "a second `pub enum {name}` declaration");
+            let mut variants = Vec::new();
+            for next in &lines[index + 1..] {
+                if *next == "}" {
+                    break;
+                }
+                let trimmed = next.trim();
+                if trimmed.ends_with(',')
+                    && trimmed.len() > 1
+                    && trimmed[..trimmed.len() - 1]
+                        .chars()
+                        .all(|it| it.is_alphanumeric() || it == '_')
+                    && trimmed.starts_with(|it: char| it.is_ascii_uppercase())
+                {
+                    variants.push(trimmed[..trimmed.len() - 1].to_string());
+                }
+            }
+            found = Some(variants);
+        }
+    }
+    found.unwrap_or_else(|| panic!("`pub enum {name}` is not declared in the source tree"))
+}
+
+/// The `ALL` of one enumeration, in declaration order, read through `Debug`.
+///
+/// `Debug` prints the variant name for every one of these enumerations (they all derive
+/// it), so the names of `ALL` can be compared with the declaration scan without the
+/// test repeating the variant list a third time.
+fn check_all_complete<T: std::fmt::Debug>(name: &str, all: &[T], declared: &[String]) {
+    let listed: Vec<String> = all.iter().map(|value| format!("{value:?}")).collect();
+    assert_eq!(
+        listed, declared,
+        "The `ALL` of `{name}` must list every declared variant, in declaration order: \
+         a variant added without an `ALL` entry would silently vanish from the metadata \
+         the binding generators read."
+    );
+}
+
+#[test]
+fn every_enumerations_all_lists_every_declared_variant_in_order() {
+    use crate::constraint::FbcType;
+    use crate::core::BaseUnit;
+    use crate::groups::GroupKind;
+    use crate::layout::{Role, XsiType};
+    use crate::math::CnType;
+    use crate::multi::{BindingStatus, Relation, RepresentationType};
+    use crate::qual::{Sign, TransitionInputEffect, TransitionOutputEffect};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    check_all_complete(
+        "BaseUnit",
+        BaseUnit::ALL,
+        &declared_variants(&root, "BaseUnit"),
+    );
+    check_all_complete("CnType", CnType::ALL, &declared_variants(&root, "CnType"));
+    check_all_complete(
+        "FbcType",
+        FbcType::ALL,
+        &declared_variants(&root, "FbcType"),
+    );
+    check_all_complete(
+        "GroupKind",
+        GroupKind::ALL,
+        &declared_variants(&root, "GroupKind"),
+    );
+    check_all_complete("Role", Role::ALL, &declared_variants(&root, "Role"));
+    check_all_complete(
+        "XsiType",
+        XsiType::ALL,
+        &declared_variants(&root, "XsiType"),
+    );
+    check_all_complete(
+        "Relation",
+        Relation::ALL,
+        &declared_variants(&root, "Relation"),
+    );
+    check_all_complete(
+        "RepresentationType",
+        RepresentationType::ALL,
+        &declared_variants(&root, "RepresentationType"),
+    );
+    check_all_complete(
+        "BindingStatus",
+        BindingStatus::ALL,
+        &declared_variants(&root, "BindingStatus"),
+    );
+    check_all_complete("Sign", Sign::ALL, &declared_variants(&root, "Sign"));
+    check_all_complete(
+        "TransitionInputEffect",
+        TransitionInputEffect::ALL,
+        &declared_variants(&root, "TransitionInputEffect"),
+    );
+    check_all_complete(
+        "TransitionOutputEffect",
+        TransitionOutputEffect::ALL,
+        &declared_variants(&root, "TransitionOutputEffect"),
+    );
 }

@@ -601,9 +601,9 @@ def plan_identity(item: ps.Item, name: str) -> MemberPlan | tuple[bool, str]:
 def plan_subtype_cast(item: ps.Item, name: str, supers: dict[str, str]) -> MemberPlan:
     """The shape of one member of the subtype-cast family (rule `subtype-cast`).
 
-    The concrete supertype is only in the source (`impl XmlSubtype<Super> for Sub`), which is the
-    map `public_surface.read_inheritance` reads; the signatures rustdoc renders name the trait's
-    own type parameters.
+    The concrete supertype is in the public type registry (`xml::object_types`), which is the
+    map `public_surface.read_inheritance` reads; the signatures rustdoc renders name the
+    trait's own type parameters.
     """
     sub = item.path.rpartition("::")[0].rpartition("::")[2]
     if sub not in supers:
@@ -2656,8 +2656,8 @@ def emit_bindings(generator: WasmGenerator, items: list[ps.Item]) -> str:
         "   returns the unparsed string, so the UI can show and repair broken values; a use after",
         "   `free()` throws the sibling subclass `SbmlFreedError`.",
         "4. **Enumerations as strings**, exactly as the document spells them; the manifest lists",
-        "   the allowed values of every enumeration, read from the library's own `Display`",
-        "   implementations and `strum` attributes (task A2).",
+        "   the allowed values of every enumeration, read from each enumeration's `ALL`",
+        "   constant (task A2).",
         "5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on",
         "   the way in; an invalid value throws, with a message that explains the syntax. Numbers",
         "   cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.",

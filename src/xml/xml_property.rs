@@ -90,7 +90,10 @@ pub trait XmlProperty<T: XmlPropertyType>: Sized {
     /// [`SbmlProperty`](crate::xml::SbmlProperty) overrides this with the namespace its
     /// accessor was declared with — the core namespace for a core attribute, the package
     /// namespace for a package attribute — so the package an accessor belongs to is data
-    /// the view carries, not a fact only its constructor call states.
+    /// the view carries, not a fact only its constructor call states. The one other
+    /// override is [`SbmlUnits`](crate::math::SbmlUnits), whose written attribute is
+    /// always the prefixed `sbml:units`; every other implementation of this trait is
+    /// unprefixed by construction.
     fn namespace(&self) -> Namespace {
         NS_EMPTY
     }

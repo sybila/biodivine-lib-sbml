@@ -2190,7 +2190,7 @@ SUBTYPE_SUPERS: dict[str, str] = {}
 
 
 def read_inheritance(src_root: str) -> dict[str, str]:
-    """The subtype-to-supertype map of the crate, from the same source the manifest reads."""
+    """The subtype-to-supertype map of the crate, from the public type registry."""
     return ps.read_inheritance(src_root)
 
 

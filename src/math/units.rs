@@ -103,6 +103,13 @@ impl XmlProperty<String> for SbmlUnits<'_> {
         "units"
     }
 
+    fn namespace(&self) -> crate::xml::Namespace {
+        // The namespace the written attribute belongs to: the SBML core namespace under
+        // the conventional `sbml` prefix, as `written_namespace()` declares it. The
+        // default (`NS_EMPTY`) would misstate the written form, which is always prefixed.
+        (SBML_PREFIX, URL_SBML_CORE)
+    }
+
     fn qualified_name(&self, write_doc: bool) -> Result<QualifiedName, String> {
         // The `write_doc` flag is what the trait provides for exactly this asymmetry: a read-only
         // caller must not modify the document, so it gets the name written as it stands (and the

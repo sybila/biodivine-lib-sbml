@@ -34,8 +34,8 @@ and the members this generator cannot express yet are listed by
    returns the unparsed string, so the UI can show and repair broken values; a use after
    `free()` throws the sibling subclass `SbmlFreedError`.
 4. **Enumerations as strings**, exactly as the document spells them; the manifest lists
-   the allowed values of every enumeration, read from the library's own `Display`
-   implementations and `strum` attributes (task A2).
+   the allowed values of every enumeration, read from each enumeration's `ALL`
+   constant (task A2).
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on
    the way in; an invalid value throws, with a message that explains the syntax. Numbers
    cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.
