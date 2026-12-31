@@ -356,7 +356,7 @@ mod tests {
         assert!(issue.message().contains(SPATIAL), "{}", issue.message());
         // The issue is attached to the document root, which is what makes it one report per
         // document rather than one per declaration site.
-        assert_eq!(issue.element().local_name().as_str(), "sbml");
+        assert_eq!(issue.element().tag_name().as_str(), "sbml");
     }
 
     #[test]

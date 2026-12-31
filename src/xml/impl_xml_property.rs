@@ -229,8 +229,10 @@ impl<T: XmlPropertyType> std::fmt::Debug for RequiredProperty<'_, T> {
 
 #[cfg(test)]
 mod tests {
+    use crate::core::SId;
     use crate::xml::{
-        OptionalXmlChild, RequiredDynamicProperty, RequiredXmlProperty, XmlProperty, XmlWrapper,
+        OptionalXmlChild, RequiredDynamicProperty, RequiredProperty, RequiredXmlProperty,
+        XmlProperty, XmlWrapper,
     };
     use crate::Sbml;
 
@@ -271,5 +273,53 @@ mod tests {
             format!("{property:?}"),
             "RequiredDynamicProperty(DynamicProperty { element: \"model\", name: \"required_property\", .. })"
         );
+    }
+
+    /// The generic required read distinguishes a present-but-malformed identifier from an
+    /// absent one, the same way the SBML property does: `SId` reads `1bad` as absent, but
+    /// the raw attribute is there.
+    #[test]
+    #[should_panic(expected = "Malformed value '1bad' for attribute `id`")]
+    fn a_required_property_with_a_malformed_identifier_panics_as_malformed() {
+        let doc = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model id="1bad"/>
+               </sbml>"#,
+        )
+        .unwrap();
+        let model = doc.model().get().unwrap();
+        let property: RequiredProperty<'_, SId> = RequiredProperty::new(model.xml_element(), "id");
+        let _ = property.get();
+    }
+
+    /// The generic required read of an absent attribute panics as missing.
+    #[test]
+    #[should_panic(expected = "Missing value for attribute `id`.")]
+    fn a_required_property_without_a_value_panics_as_missing() {
+        let doc = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model/>
+               </sbml>"#,
+        )
+        .unwrap();
+        let model = doc.model().get().unwrap();
+        let property: RequiredProperty<'_, SId> = RequiredProperty::new(model.xml_element(), "id");
+        let _ = property.get();
+    }
+
+    /// The generic required read of an unparsable value panics with the conversion error.
+    #[test]
+    #[should_panic(expected = "Invalid value for attribute `flag`")]
+    fn a_required_property_with_an_unparsable_value_panics_with_the_error() {
+        let doc = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model id="m" flag="yes"/>
+               </sbml>"#,
+        )
+        .unwrap();
+        let model = doc.model().get().unwrap();
+        let property: RequiredProperty<'_, bool> =
+            RequiredProperty::new(model.xml_element(), "flag");
+        let _ = property.get();
     }
 }

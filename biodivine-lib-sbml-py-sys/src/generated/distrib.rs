@@ -23,8 +23,8 @@ use crate::math::PyMath;
 use biodivine_lib_sbml::core::{MetaId, SId, SboTerm};
 use biodivine_lib_sbml::math::{Math, MathNode};
 use biodivine_lib_sbml::xml::{
-    SbmlObject, XmlChild, XmlElement, XmlList, XmlNamedSubtype, XmlProperty, XmlPropertyType,
-    XmlSubtype, XmlWrapper,
+    SbmlObject, XmlChild, XmlDefault, XmlElement, XmlList, XmlNamedSubtype, XmlProperty,
+    XmlPropertyType, XmlSubtype, XmlWrapper,
 };
 use biodivine_lib_sbml::Sbml;
 use biodivine_lib_xml_dom_sys::PyDocument;
@@ -1145,5 +1145,13 @@ sbml_class! {
                 Ok(PySbmlList::new::<PyDimension>(XmlList::from(created)))
             }
         }
+    }
+
+    /// Creates a detached `<Uncertainty>` element of `document` (the `XmlDefault` constructor).
+    #[staticmethod]
+    fn default(document: &PyDocument) -> PyUncertainty {
+        PyUncertainty::from(<biodivine_lib_sbml::distrib::Uncertainty as XmlDefault>::default(
+            document.rust_document().clone(),
+        ))
     }
 }

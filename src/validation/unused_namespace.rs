@@ -286,7 +286,7 @@ mod tests {
             issue.message()
         );
         assert!(issue.message().contains(LAYOUT), "{}", issue.message());
-        assert_eq!(issue.element().local_name().as_str(), "sbml");
+        assert_eq!(issue.element().tag_name().as_str(), "sbml");
         // The severity and the kind are read from the produced issue, so the registered descriptor
         // is load-bearing.
         assert_eq!(
@@ -309,7 +309,7 @@ mod tests {
         assert_eq!(issues.len(), 1);
         let issue = issues.first().unwrap();
         assert_eq!(issue.rule(), UNUSED_NAMESPACE);
-        assert_eq!(issue.element().local_name().as_str(), "body");
+        assert_eq!(issue.element().tag_name().as_str(), "body");
         assert!(
             issue.message().contains("xmlns:sbml"),
             "{}",

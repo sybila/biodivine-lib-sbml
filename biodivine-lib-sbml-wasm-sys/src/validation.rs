@@ -104,9 +104,7 @@ impl SbmlIssue {
     /// The element the issue was found on.
     #[wasm_bindgen]
     pub fn element(&self) -> Result<XmlElement, ValueFailure> {
-        Ok(XmlElement::from_rust(
-            biodivine_lib_sbml::xml::XmlElement::new(self.this()?.element().clone()),
-        ))
+        Ok(XmlElement::from_rust(self.this()?.element().clone()))
     }
 
     /// The one-line summary of the rule from the rule table, or `null` when the table does not

@@ -64,7 +64,7 @@ fn main() {
                                 path.display(),
                                 issue.rule(),
                                 issue.severity(),
-                                issue.element().local_name(),
+                                issue.element().tag_name(),
                                 issue.message()
                             );
                         }

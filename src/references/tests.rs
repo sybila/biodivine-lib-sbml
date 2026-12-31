@@ -104,8 +104,7 @@ fn issue_identity(document: &Sbml) -> BTreeMap<(String, String), usize> {
 }
 
 fn path_of_issue(issue: &SbmlIssue) -> String {
-    let element = crate::xml::XmlElement::new(issue.element().clone());
-    structural_path(&element)
+    structural_path(issue.element())
 }
 
 // ------------------------------------------------------------------------------------------

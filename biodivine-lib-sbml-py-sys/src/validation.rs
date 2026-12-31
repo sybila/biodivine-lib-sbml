@@ -358,7 +358,7 @@ impl PySbmlIssue {
     /// The XML element the problem was found on.
     #[getter]
     fn element(&self) -> PyElement {
-        PyElement::from(self.inner.element().clone())
+        PyElement::from(self.inner.element().element().clone())
     }
 
     /// Where in the document the issue was found, as a path from the model to the element, such

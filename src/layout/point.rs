@@ -2,8 +2,8 @@ use crate::constants::namespaces::NS_LAYOUT;
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::xml::{
-    Document, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlElement,
-    XmlWrapper,
+    Document, OptionalSbmlProperty, RequiredSbmlProperty, RequiredXmlProperty, XmlDefault,
+    XmlElement, XmlWrapper,
 };
 use sbml_macros::{SBase, XmlWrapper};
 
@@ -19,6 +19,14 @@ use sbml_macros::{SBase, XmlWrapper};
     namespace = NS_LAYOUT
 )]
 pub struct Point(XmlElement);
+
+impl XmlDefault for Point {
+    /// The point at the origin: `x` and `y` are its only required attributes, and zero
+    /// needs no input from the caller.
+    fn default(document: Document) -> Self {
+        Point::new(document, 0.0, 0.0)
+    }
+}
 
 impl Point {
     /// Creates a new `<position>` element (the point of a bounding box) with the given `x` and `y`.

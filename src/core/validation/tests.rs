@@ -23,7 +23,7 @@ fn validate(source: &str) -> Vec<SbmlIssue> {
 fn reports(issues: &[SbmlIssue]) -> Vec<(String, String)> {
     issues
         .iter()
-        .map(|it| (it.rule().to_string(), it.element().local_name().to_string()))
+        .map(|it| (it.rule().to_string(), it.element().tag_name().to_string()))
         .collect()
 }
 

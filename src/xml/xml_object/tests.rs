@@ -48,8 +48,8 @@ use crate::qual::{
 use crate::r#dyn::{DynElement, SpatialComponent};
 use crate::req::ChangedMath;
 use crate::xml::{
-    Document, Namespace, OptionalXmlChild, SbmlObject, XmlChildDefault, XmlDefault, XmlElement,
-    XmlProperty, XmlWrapper,
+    Document, Namespace, OptionalXmlChild, RequiredXmlChild, RequiredXmlProperty, SbmlObject,
+    XmlChildDefault, XmlDefault, XmlElement, XmlProperty, XmlWrapper,
 };
 use crate::Sbml;
 use std::collections::{BTreeMap, BTreeSet};
@@ -622,8 +622,10 @@ fn the_constructor_of_a_discriminated_type_writes_xsi_type() {
 ///
 /// This is not a tautology: the constructor and the identity are written in different places (the
 /// constructor in the type's module, the identity in its attribute), and one of them can be
-/// changed without the other. None of the ten types below is one of the creation-path
-/// mismatches of the corpus, so the check is meaningful.
+/// changed without the other. None of the eleven types below is one of the creation-path
+/// mismatches of the corpus, so the check is meaningful. The layout types are checked
+/// separately, in an SBML document: their constructors write package attributes, which need
+/// an `<sbml>` root to resolve against.
 macro_rules! check_default_identity {
     ($($type:ty),* $(,)?) => {
         $(
@@ -655,7 +657,39 @@ fn every_default_object_is_recognized_by_its_own_type() {
         Delay,
         AlgebraicRule,
         Math,
+        Uncertainty,
     );
+}
+
+/// The new defaults carry the fixed values the trait's rule requires: a zero point, a zero
+/// bounding box (zero position and zero dimensions) and an uncertainty with nothing to fill in.
+/// The layout defaults are built in an SBML document, because their package attributes
+/// resolve against the `<sbml>` root.
+#[test]
+fn the_layout_and_distrib_defaults_carry_their_fixed_values() {
+    let sbml = Sbml::default();
+    let document = sbml.xml_element().document();
+
+    let point = <Point as XmlDefault>::default(document.clone());
+    assert!(<Point as SbmlObject>::matches_element(point.xml_element()));
+    assert_eq!(point.x().get(), 0.0);
+    assert_eq!(point.y().get(), 0.0);
+
+    let bounding_box = <BoundingBox as XmlDefault>::default(document);
+    assert!(<BoundingBox as SbmlObject>::matches_element(
+        bounding_box.xml_element()
+    ));
+    let position = bounding_box.position().get();
+    assert_eq!(position.x().get(), 0.0);
+    assert_eq!(position.y().get(), 0.0);
+    let dimensions = bounding_box.dimensions().get();
+    assert_eq!(dimensions.width().get(), 0.0);
+    assert_eq!(dimensions.height().get(), 0.0);
+
+    let uncertainty =
+        <Uncertainty as XmlDefault>::default(Sbml::default().xml_element().document());
+    assert!(uncertainty.uncert_statistics().is_empty());
+    assert!(uncertainty.uncert_parameters().get().is_none());
 }
 
 /// The curve segment variants are told apart by `xsi:type`, and the identity agrees with the

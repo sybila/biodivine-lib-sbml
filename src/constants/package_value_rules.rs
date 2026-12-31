@@ -2219,7 +2219,7 @@ mod tests {
         let reported: Vec<&crate::SbmlIssue> =
             issues.iter().filter(|issue| issue.rule() == rule).collect();
         assert_eq!(reported.len(), 1, "{rule} on {document}: {issues:?}");
-        assert_eq!(reported[0].element().local_name().as_str(), element);
+        assert_eq!(reported[0].element().tag_name().as_str(), element);
     }
 
     use crate::test_support::rules_of;

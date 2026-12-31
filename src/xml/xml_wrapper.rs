@@ -96,6 +96,24 @@ pub trait XmlWrapper: From<XmlElement> + Into<XmlElement> {
 /// The result should represent a reasonable starting point for the type, but it does not have
 /// to be fully valid with respect to the global state of the document (for example, a newly
 /// assigned identifier may not be unique).
+///
+/// ## When a type implements it
+///
+/// A type implements `XmlDefault` only when it has a valid default that needs no input from
+/// the caller. This is the use the trait exists for: [`XmlChildDefault::ensure`](crate::xml::XmlChildDefault::ensure)
+/// and `get_or_create` build a missing *optional single child* through `default(document)`, so a
+/// default is only meaningful where the library can build a valid object on its own. A type
+/// whose required attributes or children name something the caller has to supply — an `id`,
+/// a reference target — has no such default, and the generated `new_empty` (or an id-taking
+/// `new`) is the constructor for it instead. In particular, do not add an impl that returns a
+/// bare `new_empty` element when the type requires an attribute the impl would have to invent.
+///
+/// The types that implement it today are those whose required content can be filled with a
+/// fixed value: `Trigger`, `Priority`, `Delay`, `KineticLaw`, `Math`, `Model`,
+/// `BoundingBox` (zero position and dimensions), `Point` (zero coordinates) and
+/// `Uncertainty` (no required attributes), and `Event` (its required attribute set to
+/// `false`), `Unit` (all four required attributes set to a valid dimensionless unit) and
+/// `Constraint` and `AlgebraicRule` (no required attributes at all).
 pub trait XmlDefault: XmlWrapper {
     /// Construct a "default" value of this type in the provided [Document].
     fn default(document: Document) -> Self;

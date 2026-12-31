@@ -332,7 +332,7 @@ fn a_malformed_identifier_of_the_association_is_reported_under_fbc_20804() {
             .collect();
         assert_eq!(reported.len(), 1, "fbc-20804 on {version}: {reported:?}");
         assert_eq!(
-            reported[0].element().local_name().as_str(),
+            reported[0].element().tag_name().as_str(),
             "geneProductAssociation"
         );
     }

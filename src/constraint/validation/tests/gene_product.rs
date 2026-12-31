@@ -75,7 +75,7 @@ fn check_fbc_21205() {
             .collect();
         assert_eq!(reported.len(), 1, "{version}: {issues:?}");
         let element = reported[0].element();
-        assert_eq!(element.local_name().as_str(), "geneProduct");
+        assert_eq!(element.tag_name().as_str(), "geneProduct");
         let fbc_id = element.attributes().into_iter().find_map(|(name, value)| {
             (name.local_name_str() == "id"
                 && name.namespace().is_some_and(|namespace| {

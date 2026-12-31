@@ -226,7 +226,7 @@ fn an_fbc_species_is_type_checked_once() {
     // One report of the missing `id` on the species, and the element is skipped once.
     let sanity: Vec<_> = issues.iter().filter(|it| it.rule() == "20623").collect();
     assert_eq!(sanity.len(), 1, "{issues:?}");
-    assert_eq!(sanity[0].element().local_name().as_str(), "species");
+    assert_eq!(sanity[0].element().tag_name().as_str(), "species");
     let skipped: Vec<_> = issues
         .iter()
         .filter(|it| it.rule() == "not-validated")
