@@ -149,6 +149,18 @@ macro_rules! sbml_wasm_inherited {
         }
         $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
     };
+    ($name:ident, $t:ty; sbase_add_qualifier_statement $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Adds one resource to one qualifier statement of this object.
+            #[wasm_bindgen(js_name = addQualifierStatement)]
+            pub fn add_qualifier_statement(&self, namespace_url: &str, qualifier: &str, resource: &str) -> Result<(), ValueFailure> {
+                <$t as biodivine_lib_sbml::core::SBase>::add_qualifier_statement(self.this()?, $crate::annotations::known_qualifier_namespace(namespace_url)?, qualifier, resource).map_err(|error| ValueFailure::new("", None, error.to_string()))?;
+                Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
     ($name:ident, $t:ty; sbase_annotation $($rest:ident)*) => {
         #[wasm_bindgen::prelude::wasm_bindgen]
         impl $name {
@@ -344,6 +356,51 @@ macro_rules! sbml_wasm_inherited {
             pub fn clear_notes(&self) -> Result<(), ValueFailure> {
                 $crate::class_macro::child_clear(&<$t as biodivine_lib_sbml::core::SBase>::notes(self.this()?));
                 Ok(())
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; sbase_qualifier_statements $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// The MIRIAM / RDF qualifier statements of this object.
+            #[wasm_bindgen(js_name = qualifierStatements)]
+            pub fn qualifier_statements(&self) -> Result<js_sys::Array, ValueFailure> {
+                let array = js_sys::Array::new();
+                for statement in <$t as biodivine_lib_sbml::core::SBase>::qualifier_statements(self.this()?) {
+                    let entry: JsValue = js_sys::Object::new().into();
+                    js_sys::Reflect::set(&entry, &"namespace".into(), &JsValue::from_str(&statement.namespace)).ok();
+                    js_sys::Reflect::set(&entry, &"qualifier".into(), &JsValue::from_str(&statement.qualifier)).ok();
+                    let resources = js_sys::Array::new();
+                    for resource in &statement.resources {
+                        resources.push(&JsValue::from_str(resource));
+                    }
+                    js_sys::Reflect::set(&entry, &"resources".into(), &resources.into()).ok();
+                    array.push(&entry);
+                }
+                Ok(array)
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; sbase_remove_qualifier $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Removes every resource of one qualifier statement of this object.
+            #[wasm_bindgen(js_name = removeQualifier)]
+            pub fn remove_qualifier(&self, namespace_url: &str, qualifier: &str) -> Result<bool, ValueFailure> {
+                Ok(<$t as biodivine_lib_sbml::core::SBase>::remove_qualifier(self.this()?, namespace_url, qualifier))
+            }
+        }
+        $crate::sbml_wasm_inherited!($name, $t; $($rest)*);
+    };
+    ($name:ident, $t:ty; sbase_remove_qualifier_statement $($rest:ident)*) => {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        impl $name {
+            /// Removes one resource from one qualifier statement of this object.
+            #[wasm_bindgen(js_name = removeQualifierStatement)]
+            pub fn remove_qualifier_statement(&self, namespace_url: &str, qualifier: &str, resource: &str) -> Result<bool, ValueFailure> {
+                Ok(<$t as biodivine_lib_sbml::core::SBase>::remove_qualifier_statement(self.this()?, namespace_url, qualifier, resource))
             }
         }
         $crate::sbml_wasm_inherited!($name, $t; $($rest)*);

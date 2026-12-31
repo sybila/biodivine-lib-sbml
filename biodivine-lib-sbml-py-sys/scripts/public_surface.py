@@ -1325,10 +1325,6 @@ EDITING_NAMES = {
     "references::identifiers::is_metaid_free": "is_metaid_free",
     "references::identifiers::suggest_free_sid": "suggest_free_sid",
     "references::identifiers::suggest_free_unit_sid": "suggest_free_unit_sid",
-    "annotations::qualifier_statements": "qualifier_statements",
-    "annotations::add_qualifier_statement": "add_qualifier_statement",
-    "annotations::remove_qualifier_statement": "remove_qualifier_statement",
-    "annotations::remove_qualifier": "remove_qualifier",
     "annotations::identifiers_org_url": "identifiers_org_url",
     "annotations::qualifier_namespace": "qualifier_namespace",
 }

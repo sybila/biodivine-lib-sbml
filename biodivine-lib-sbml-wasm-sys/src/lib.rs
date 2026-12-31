@@ -22,9 +22,10 @@
 //!   * [`validation`] — `SbmlIssue`, `RuleInfo`, `rules()`;
 //!   * [`references`] — the references bridge: `SbmlDocument.referencesTo` / `renameSid` and the
 //!     metaid pair, over the library's `references` module (task A4);
-//!   * [`annotations`] — the MIRIAM / RDF qualifier statements of an element:
-//!     `XmlElement.qualifierStatements` / `addQualifierStatement` / `removeQualifierStatement`
-//!     and the `identifiersOrgUrl` helper, over the library's `annotations` module;
+//!   * [`annotations`] — the `identifiersOrgUrl` helper for qualifier resources, over the
+//!     library's `annotations` module; the qualifier statements themselves are `SBase` methods
+//!     on every wrapper class (`qualifierStatements` / `addQualifierStatement` /
+//!     `removeQualifierStatement` / `removeQualifier`), generated like the content setters;
 //!   * [`values`] — how an attribute value crosses the boundary (`WasmValue`);
 //!   * [`error`] — the error translation (`SbmlValueError`, the use-after-free throw);
 //!   * [`class_macro`] — the shared members of every generated wrapper class;

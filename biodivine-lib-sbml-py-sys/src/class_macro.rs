@@ -231,6 +231,57 @@ macro_rules! sbml_class {
                 <$rust as biodivine_lib_sbml::core::SBase>::set_annotation_from_xml(&self.inner, &source).map_err(value_err)
             }
 
+            /// The MIRIAM / RDF qualifier statements of this object, as `(namespace, qualifier,
+            /// resources)` tuples in first-appearance order.
+            fn qualifier_statements(&self) -> Vec<(String, String, Vec<String>)> {
+                <$rust as biodivine_lib_sbml::core::SBase>::qualifier_statements(&self.inner)
+                    .into_iter()
+                    .map(|statement| (statement.namespace, statement.qualifier, statement.resources))
+                    .collect()
+            }
+
+            /// Adds one resource to one qualifier statement of this object. `namespace` is a
+            /// `(prefix, url)` pair, as for `activate_package`, and must be one of the known
+            /// qualifier namespaces (`NS_BQBIOL`, `NS_BQMODEL`, `NS_DUBLIN_CORE`). Raises
+            /// `ValueError` when the add is refused, leaving the document unchanged.
+            fn add_qualifier_statement(
+                &self,
+                namespace: (String, String),
+                qualifier: &str,
+                resource: &str,
+            ) -> PyResult<()> {
+                <$rust as biodivine_lib_sbml::core::SBase>::add_qualifier_statement(&self.inner,
+                crate::editing::known_qualifier_namespace(namespace)?,
+                qualifier,
+                resource,
+            )
+            .map_err(|error| value_err(error.to_string()))
+            }
+
+            /// Removes one resource from one qualifier statement of this object; `True` when
+            /// one was removed. Matching is by namespace URL only.
+            fn remove_qualifier_statement(
+                &self,
+                namespace_url: &str,
+                qualifier: &str,
+                resource: &str,
+            ) -> bool {
+                <$rust as biodivine_lib_sbml::core::SBase>::remove_qualifier_statement(&self.inner,
+                namespace_url,
+                qualifier,
+                resource,
+            )
+            }
+
+            /// Removes every resource of one qualifier statement of this object; `True` when
+            /// one was removed. Matching is by namespace URL only.
+            fn remove_qualifier(&self, namespace_url: &str, qualifier: &str) -> bool {
+                <$rust as biodivine_lib_sbml::core::SBase>::remove_qualifier(&self.inner,
+                namespace_url,
+                qualifier,
+            )
+            }
+
             /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
             ///
             /// The list is a view of the document: reading an item reads the element, and appending or

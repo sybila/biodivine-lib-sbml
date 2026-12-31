@@ -133,7 +133,7 @@ impl And {
     }
 }
 
-crate::sbml_wasm_inherited!(And, biodivine_lib_sbml::constraint::And; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(And, biodivine_lib_sbml::constraint::And; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// An operand of a gene product association: a `geneProductRef`, an `and` or an `or`.
 #[wasm_bindgen]
@@ -178,7 +178,7 @@ impl Association {
     }
 }
 
-crate::sbml_wasm_inherited!(Association, biodivine_lib_sbml::constraint::Association; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Association, biodivine_lib_sbml::constraint::Association; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The Flux Balance Constraints view of a core `&#60;reaction&#62;` element: the `fbc:lowerFluxBound` and `fbc:upperFluxBound` attributes and the `geneProductAssociation` child the package adds to it (rules `fbc-20701` and `fbc-20702`).
 #[wasm_bindgen]
@@ -361,7 +361,7 @@ impl FbcReaction {
     }
 }
 
-crate::sbml_wasm_inherited!(FbcReaction, biodivine_lib_sbml::constraint::FbcReaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FbcReaction, biodivine_lib_sbml::constraint::FbcReaction; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The Flux Balance Constraints view of a core `&#60;species&#62;` element: the `fbc:charge` and `fbc:chemicalFormula` attributes the package adds to it (rule `fbc-20301`, which states the whole attribute set).
 #[wasm_bindgen]
@@ -513,7 +513,7 @@ impl FbcSpecies {
     }
 }
 
-crate::sbml_wasm_inherited!(FbcSpecies, biodivine_lib_sbml::constraint::FbcSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FbcSpecies, biodivine_lib_sbml::constraint::FbcSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;fluxObjective&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -631,7 +631,7 @@ impl FluxObjective {
     }
 }
 
-crate::sbml_wasm_inherited!(FluxObjective, biodivine_lib_sbml::constraint::FluxObjective; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FluxObjective, biodivine_lib_sbml::constraint::FluxObjective; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;geneProduct&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -750,7 +750,7 @@ impl GeneProduct {
     }
 }
 
-crate::sbml_wasm_inherited!(GeneProduct, biodivine_lib_sbml::constraint::GeneProduct; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(GeneProduct, biodivine_lib_sbml::constraint::GeneProduct; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;geneProductAssociation&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -911,7 +911,7 @@ impl GeneProductAssociation {
     }
 }
 
-crate::sbml_wasm_inherited!(GeneProductAssociation, biodivine_lib_sbml::constraint::GeneProductAssociation; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(GeneProductAssociation, biodivine_lib_sbml::constraint::GeneProductAssociation; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;geneProductRef&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -1051,7 +1051,7 @@ impl GeneProductRef {
     }
 }
 
-crate::sbml_wasm_inherited!(GeneProductRef, biodivine_lib_sbml::constraint::GeneProductRef; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(GeneProductRef, biodivine_lib_sbml::constraint::GeneProductRef; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;objective&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -1159,7 +1159,7 @@ impl Objective {
     }
 }
 
-crate::sbml_wasm_inherited!(Objective, biodivine_lib_sbml::constraint::Objective; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Objective, biodivine_lib_sbml::constraint::Objective; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;or&#62;` element of the FBC (Flux Balance Constraints) package specification.
 #[wasm_bindgen]
@@ -1270,7 +1270,7 @@ impl Or {
     }
 }
 
-crate::sbml_wasm_inherited!(Or, biodivine_lib_sbml::constraint::Or; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Or, biodivine_lib_sbml::constraint::Or; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     AssociationList,

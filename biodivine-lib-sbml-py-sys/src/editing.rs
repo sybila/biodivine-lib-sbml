@@ -267,29 +267,6 @@ fn suggest_free_unit_sid(element: &PyElement, base: &str) -> PyResult<String> {
     Ok(references::suggest_free_unit_sid(&model_scope(element)?, base).to_string())
 }
 
-/// One qualifier statement: `(namespace URL, qualifier, resources)`.
-type QualifierStatement = (String, String, Vec<String>);
-
-fn element_of(element: &PyElement) -> XmlElement {
-    XmlElement::new(element.rust_element().clone())
-}
-
-/// The MIRIAM / RDF qualifier statements of an element, as `(namespace, qualifier, resources)`
-/// tuples in first-appearance order.
-#[pyfunction]
-fn qualifier_statements(element: &PyElement) -> Vec<QualifierStatement> {
-    annotations::qualifier_statements(&element_of(element))
-        .into_iter()
-        .map(|statement| {
-            (
-                statement.namespace,
-                statement.qualifier,
-                statement.resources,
-            )
-        })
-        .collect()
-}
-
 /// The static `(prefix, url)` pair of a known qualifier namespace, for a write.
 ///
 /// The library's `Namespace` is a `&'static str` pair, so a Python caller can only
@@ -298,7 +275,7 @@ fn qualifier_statements(element: &PyElement) -> Vec<QualifierStatement> {
 /// `annotations::qualifier_namespace` maps: `bqbiol`, `bqmodel` and `dc`. The RDF
 /// namespace is the structure of an annotation, not a qualifier vocabulary, so it
 /// is not one of them.
-fn known_qualifier_namespace(
+pub(crate) fn known_qualifier_namespace(
     namespace: (String, String),
 ) -> PyResult<biodivine_lib_sbml::xml::Namespace> {
     match (namespace.0.as_str(), namespace.1.as_str()) {
@@ -309,49 +286,6 @@ fn known_qualifier_namespace(
             "unknown qualifier namespace {prefix:?} -> {url:?}"
         ))),
     }
-}
-
-/// Adds one resource to one qualifier statement of an element. `namespace` is a `(prefix, url)`
-/// pair, as for `activate_package`, and must be one of the known qualifier namespaces
-/// (`NS_BQBIOL`, `NS_BQMODEL`, `NS_DUBLIN_CORE`). A refused add raises `ValueError`.
-#[pyfunction]
-fn add_qualifier_statement(
-    element: &PyElement,
-    namespace: (String, String),
-    qualifier: &str,
-    resource: &str,
-) -> PyResult<()> {
-    annotations::add_qualifier_statement(
-        &element_of(element),
-        known_qualifier_namespace(namespace)?,
-        qualifier,
-        resource,
-    )
-    .map_err(|error| value_err(error.to_string()))
-}
-
-/// Removes one resource from one qualifier statement of an element; `True` when one was removed.
-/// Matching is by namespace URL only.
-#[pyfunction]
-fn remove_qualifier_statement(
-    element: &PyElement,
-    namespace_url: &str,
-    qualifier: &str,
-    resource: &str,
-) -> bool {
-    annotations::remove_qualifier_statement(
-        &element_of(element),
-        namespace_url,
-        qualifier,
-        resource,
-    )
-}
-
-/// Removes every resource of one qualifier statement of an element; `True` when one was removed.
-/// Matching is by namespace URL only.
-#[pyfunction]
-fn remove_qualifier(element: &PyElement, namespace_url: &str, qualifier: &str) -> bool {
-    annotations::remove_qualifier(&element_of(element), namespace_url, qualifier)
 }
 
 /// The `identifiers.org` URL of a resource, or `None` when it is in no mapped form.
@@ -393,10 +327,6 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(is_metaid_free, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_free_sid, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_free_unit_sid, module)?)?;
-    module.add_function(wrap_pyfunction!(qualifier_statements, module)?)?;
-    module.add_function(wrap_pyfunction!(add_qualifier_statement, module)?)?;
-    module.add_function(wrap_pyfunction!(remove_qualifier_statement, module)?)?;
-    module.add_function(wrap_pyfunction!(remove_qualifier, module)?)?;
     module.add_function(wrap_pyfunction!(identifiers_org_url, module)?)?;
     module.add_function(wrap_pyfunction!(qualifier_namespace, module)?)?;
     Ok(())

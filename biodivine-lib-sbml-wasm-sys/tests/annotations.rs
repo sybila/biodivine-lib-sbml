@@ -1,5 +1,6 @@
-//! The MIRIAM / RDF qualifier statements of an element, through the `XmlElement` bridge:
-//! add, read and remove, plus the `identifiersOrgUrl` helper.
+//! The MIRIAM / RDF qualifier statements of an object, through the generated `SBase`
+//! methods on the typed `Model` class: add, read and remove, plus the
+//! `identifiersOrgUrl` helper.
 
 use biodivine_lib_sbml_wasm_sys::annotations::identifiers_org_url;
 use biodivine_lib_sbml_wasm_sys::SbmlDocument;
@@ -25,7 +26,7 @@ fn resources_of(value: &JsValue) -> Vec<String> {
 }
 
 #[wasm_bindgen_test]
-fn qualifier_statements_round_trip_through_the_element_bridge() {
+fn qualifier_statements_round_trip_through_the_sbase_methods() {
     let mut document = SbmlDocument::read(
         r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
           <model id="m">
@@ -36,14 +37,7 @@ fn qualifier_statements_round_trip_through_the_element_bridge() {
         </sbml>"#,
     )
     .expect("the document reads");
-    let model = document
-        .root()
-        .unwrap()
-        .child_elements()
-        .unwrap()
-        .into_iter()
-        .next()
-        .unwrap();
+    let model = document.model().unwrap().expect("the document has a model");
     assert_eq!(model.qualifier_statements().unwrap().length(), 0);
 
     model

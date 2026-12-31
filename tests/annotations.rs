@@ -5,12 +5,9 @@
 //! read from a string - and read the result back after a serialization round trip, so
 //! a statement the API writes in a shape the read half cannot see fails here.
 
-use biodivine_lib_sbml::annotations::{
-    add_qualifier_statement, identifiers_org_url, qualifier_statements, remove_qualifier,
-    remove_qualifier_statement, AnnotationError,
-};
+use biodivine_lib_sbml::annotations::{identifiers_org_url, AnnotationError};
 use biodivine_lib_sbml::core::SBase;
-use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlProperty, XmlWrapper};
+use biodivine_lib_sbml::xml::{OptionalXmlChild, XmlProperty};
 use biodivine_lib_sbml::{Sbml, NS_BQBIOL, NS_BQMODEL, URL_BQBIOL, URL_BQMODEL};
 
 const DOCUMENT: &str = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
@@ -42,25 +39,17 @@ fn species(document: &Sbml) -> biodivine_lib_sbml::core::Species {
 fn add_read_and_remove_a_statement_on_a_species() {
     let document = Sbml::read_str(DOCUMENT).expect("the document is well-formed XML");
     let species = species(&document);
-    assert!(qualifier_statements(species.xml_element()).is_empty());
+    assert!(species.qualifier_statements().is_empty());
 
-    add_qualifier_statement(
-        species.xml_element(),
-        NS_BQBIOL,
-        "is",
-        "urn:miriam:chebi:CHEBI:15393",
-    )
-    .expect("the add is valid");
+    species
+        .add_qualifier_statement(NS_BQBIOL, "is", "urn:miriam:chebi:CHEBI:15393")
+        .expect("the add is valid");
     assert!(species.meta_id().is_set(), "the add generated a metaid");
-    add_qualifier_statement(
-        species.xml_element(),
-        NS_BQMODEL,
-        "isDescribedBy",
-        "urn:miriam:pubmed:19233211",
-    )
-    .expect("the second add is valid");
+    species
+        .add_qualifier_statement(NS_BQMODEL, "isDescribedBy", "urn:miriam:pubmed:19233211")
+        .expect("the second add is valid");
 
-    let statements = qualifier_statements(species.xml_element());
+    let statements = species.qualifier_statements();
     assert_eq!(statements.len(), 2);
     assert_eq!(statements[0].namespace, URL_BQBIOL);
     assert_eq!(statements[0].qualifier, "is");
@@ -70,18 +59,9 @@ fn add_read_and_remove_a_statement_on_a_species() {
         Some("https://identifiers.org/pubmed:19233211")
     );
 
-    assert!(remove_qualifier_statement(
-        species.xml_element(),
-        URL_BQBIOL,
-        "is",
-        "urn:miriam:chebi:CHEBI:15393"
-    ));
-    assert!(remove_qualifier(
-        species.xml_element(),
-        URL_BQMODEL,
-        "isDescribedBy"
-    ));
-    assert!(qualifier_statements(species.xml_element()).is_empty());
+    assert!(species.remove_qualifier_statement(URL_BQBIOL, "is", "urn:miriam:chebi:CHEBI:15393"));
+    assert!(species.remove_qualifier(URL_BQMODEL, "isDescribedBy"));
+    assert!(species.qualifier_statements().is_empty());
     assert!(!species.annotation().is_set());
     assert!(document
         .validate()
@@ -94,17 +74,13 @@ fn add_read_and_remove_a_statement_on_a_species() {
 fn an_added_statement_survives_a_round_trip() {
     let document = Sbml::read_str(DOCUMENT).expect("the document is well-formed XML");
     let model = document.model().get().expect("a model");
-    add_qualifier_statement(
-        model.xml_element(),
-        NS_BQMODEL,
-        "is",
-        "urn:miriam:biomodels.db:BIOMD0000000001",
-    )
-    .expect("the add is valid");
+    model
+        .add_qualifier_statement(NS_BQMODEL, "is", "urn:miriam:biomodels.db:BIOMD0000000001")
+        .expect("the add is valid");
     let written = document.to_xml_string().expect("the document serializes");
     let reread = Sbml::read_str(&written).expect("the written document reads back");
     let model = reread.model().get().expect("a model");
-    let statements = qualifier_statements(model.xml_element());
+    let statements = model.qualifier_statements();
     assert_eq!(statements.len(), 1);
     assert_eq!(
         statements[0].resources,
@@ -118,9 +94,9 @@ fn an_invalid_add_is_an_error_not_a_write() {
     let document = Sbml::read_str(DOCUMENT).expect("the document is well-formed XML");
     let species = species(&document);
     assert_eq!(
-        add_qualifier_statement(species.xml_element(), NS_BQBIOL, "is", ""),
+        species.add_qualifier_statement(NS_BQBIOL, "is", ""),
         Err(AnnotationError::EmptyResource)
     );
-    assert!(qualifier_statements(species.xml_element()).is_empty());
+    assert!(species.qualifier_statements().is_empty());
     assert!(!species.meta_id().is_set());
 }

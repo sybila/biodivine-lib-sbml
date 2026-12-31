@@ -347,6 +347,10 @@ UNIFORM_SBASE_NAMES = (
     "annotation",
     "set_notes_from_xhtml",
     "set_annotation_from_xml",
+    "qualifier_statements",
+    "add_qualifier_statement",
+    "remove_qualifier_statement",
+    "remove_qualifier",
     "replaced_elements",
     "replaced_by",
     "changed_maths",
@@ -560,6 +564,69 @@ class Generator:
     /// `<annotation>` element, leaving the document unchanged.
     fn {name}(&self, source: String) -> PyResult<()> {{
         {self.call[:-1]}, &source).map_err(value_err)
+    }}
+'''
+            return
+        if name == "qualifier_statements":
+            member.code = f'''
+    /// The MIRIAM / RDF qualifier statements of this object, as `(namespace, qualifier,
+    /// resources)` tuples in first-appearance order.
+    fn {name}(&self) -> Vec<(String, String, Vec<String>)> {{
+        {self.call}
+            .into_iter()
+            .map(|statement| (statement.namespace, statement.qualifier, statement.resources))
+            .collect()
+    }}
+'''
+            return
+        if name == "add_qualifier_statement":
+            member.code = f'''
+    /// Adds one resource to one qualifier statement of this object. `namespace` is a
+    /// `(prefix, url)` pair, as for `activate_package`, and must be one of the known
+    /// qualifier namespaces (`NS_BQBIOL`, `NS_BQMODEL`, `NS_DUBLIN_CORE`). Raises
+    /// `ValueError` when the add is refused, leaving the document unchanged.
+    fn {name}(
+        &self,
+        namespace: (String, String),
+        qualifier: &str,
+        resource: &str,
+    ) -> PyResult<()> {{
+        {self.call[:-1]},
+        crate::editing::known_qualifier_namespace(namespace)?,
+        qualifier,
+        resource,
+    )
+    .map_err(|error| value_err(error.to_string()))
+    }}
+'''
+            return
+        if name == "remove_qualifier_statement":
+            member.code = f'''
+    /// Removes one resource from one qualifier statement of this object; `True` when
+    /// one was removed. Matching is by namespace URL only.
+    fn {name}(
+        &self,
+        namespace_url: &str,
+        qualifier: &str,
+        resource: &str,
+    ) -> bool {{
+        {self.call[:-1]},
+        namespace_url,
+        qualifier,
+        resource,
+    )
+    }}
+'''
+            return
+        if name == "remove_qualifier":
+            member.code = f'''
+    /// Removes every resource of one qualifier statement of this object; `True` when
+    /// one was removed. Matching is by namespace URL only.
+    fn {name}(&self, namespace_url: &str, qualifier: &str) -> bool {{
+        {self.call[:-1]},
+        namespace_url,
+        qualifier,
+    )
     }}
 '''
             return

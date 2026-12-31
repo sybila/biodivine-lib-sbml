@@ -2233,10 +2233,10 @@ fn the_identifier_predicates_and_free_checks_run_through_the_bindings() {
     });
 }
 
-/// The MIRIAM / RDF qualifier statements of an element: add, read and remove through the
-/// hand-written editing bridge, on the element of the document's model.
+/// The MIRIAM / RDF qualifier statements of an object: add, read and remove through the
+/// `SBase` methods, on the document's model.
 #[test]
-fn qualifier_statements_round_trip_through_the_editing_bridge() {
+fn qualifier_statements_round_trip_through_the_sbase_methods() {
     Python::attach(|py| {
         let module = module(py);
         let source = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -2251,27 +2251,23 @@ fn qualifier_statements_round_trip_through_the_editing_bridge() {
             .call_method1("read_str", (source,))
             .expect("the document parses");
         let model = document.getattr("model").unwrap();
-        let element = model.getattr("element").unwrap();
 
-        let statements: Vec<(String, String, Vec<String>)> = module
-            .getattr("qualifier_statements")
-            .unwrap()
-            .call1((&element,))
+        let statements: Vec<(String, String, Vec<String>)> = model
+            .call_method0("qualifier_statements")
             .unwrap()
             .extract()
             .unwrap();
         assert!(statements.is_empty());
 
         let namespace = module.getattr("NS_BQBIOL").unwrap();
-        module
-            .getattr("add_qualifier_statement")
-            .unwrap()
-            .call1((&element, &namespace, "is", "urn:miriam:chebi:CHEBI:15393"))
+        model
+            .call_method1(
+                "add_qualifier_statement",
+                (&namespace, "is", "urn:miriam:chebi:CHEBI:15393"),
+            )
             .expect("the add is accepted");
-        let statements: Vec<(String, String, Vec<String>)> = module
-            .getattr("qualifier_statements")
-            .unwrap()
-            .call1((&element,))
+        let statements: Vec<(String, String, Vec<String>)> = model
+            .call_method0("qualifier_statements")
             .unwrap()
             .extract()
             .unwrap();
@@ -2296,33 +2292,28 @@ fn qualifier_statements_round_trip_through_the_editing_bridge() {
             Some("https://identifiers.org/pubmed:19233211")
         );
 
-        let removed: bool = module
-            .getattr("remove_qualifier_statement")
-            .unwrap()
-            .call1((
-                &element,
-                biodivine_lib_sbml::URL_BQBIOL,
-                "is",
-                "urn:miriam:chebi:CHEBI:15393",
-            ))
+        let removed: bool = model
+            .call_method1(
+                "remove_qualifier_statement",
+                (
+                    biodivine_lib_sbml::URL_BQBIOL,
+                    "is",
+                    "urn:miriam:chebi:CHEBI:15393",
+                ),
+            )
             .unwrap()
             .extract()
             .unwrap();
         assert!(removed);
-        let statements: Vec<(String, String, Vec<String>)> = module
-            .getattr("qualifier_statements")
-            .unwrap()
-            .call1((&element,))
+        let statements: Vec<(String, String, Vec<String>)> = model
+            .call_method0("qualifier_statements")
             .unwrap()
             .extract()
             .unwrap();
         assert!(statements.is_empty());
 
         // An empty resource is refused with a ValueError, not written.
-        let error = module
-            .getattr("add_qualifier_statement")
-            .unwrap()
-            .call1((&element, &namespace, "is", ""));
+        let error = model.call_method1("add_qualifier_statement", (&namespace, "is", ""));
         assert!(error.is_err(), "an empty resource is refused");
     });
 }

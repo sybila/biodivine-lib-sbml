@@ -378,6 +378,76 @@ pub trait SBase: XmlWrapper {
         Ok(())
     }
 
+    /// The MIRIAM / RDF qualifier statements of this object's `<annotation>`, one
+    /// [`QualifierStatement`](crate::annotations::QualifierStatement) per
+    /// `(qualifier namespace, qualifier)` pair, in first-appearance order.
+    ///
+    /// A statement is read from every `rdf:Description` whose `rdf:about` names this
+    /// object's `metaid` (see [`crate::annotations`] for the reading of an object
+    /// without one). A qualifier element holding no resource is not reported.
+    fn qualifier_statements(&self) -> Vec<crate::annotations::QualifierStatement> {
+        crate::annotations::qualifier_statements_of(self.xml_element())
+    }
+
+    /// Adds one resource to one qualifier statement of this object.
+    ///
+    /// The qualifier element is reused when one with the same namespace URL and local
+    /// name exists, and the `annotation` / `rdf:RDF` / `rdf:Description` chain is
+    /// created when it is missing, with the `rdf:Description` linked to this object
+    /// by `rdf:about="#metaid"`. An object without a `metaid` gets one: the
+    /// `rdf:about` of an existing description is adopted when it names a valid
+    /// `metaid` free in the document, and a fresh `metaid` is generated (and the
+    /// description repointed to it) otherwise. Adding a resource the qualifier
+    /// already holds is a no-op.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AnnotationError`](crate::annotations::AnnotationError) for an empty
+    /// resource, for a namespace / qualifier that is not a usable XML name, or for
+    /// the RDF namespace (the structure of an annotation, not a qualifier
+    /// vocabulary), before writing anything.
+    fn add_qualifier_statement(
+        &self,
+        namespace: Namespace,
+        qualifier: &str,
+        resource: &str,
+    ) -> Result<(), crate::annotations::AnnotationError> {
+        crate::annotations::add_qualifier_statement_to(
+            self.xml_element(),
+            namespace,
+            qualifier,
+            resource,
+        )
+    }
+
+    /// Removes one resource from one qualifier statement of this object.
+    ///
+    /// The `rdf:Bag`, the qualifier element, the `rdf:Description`, the `rdf:RDF`
+    /// and the `<annotation>` are pruned when the removal empties them. Returns
+    /// whether a resource was removed. Matching is by namespace URL and qualifier
+    /// local name only.
+    fn remove_qualifier_statement(
+        &self,
+        namespace_url: &str,
+        qualifier: &str,
+        resource: &str,
+    ) -> bool {
+        crate::annotations::remove_qualifier_statement_from(
+            self.xml_element(),
+            namespace_url,
+            qualifier,
+            resource,
+        )
+    }
+
+    /// Removes every resource of one qualifier statement of this object, pruning
+    /// the emptied containers the same way
+    /// [`SBase::remove_qualifier_statement`] does. Returns whether a qualifier
+    /// element was removed.
+    fn remove_qualifier(&self, namespace_url: &str, qualifier: &str) -> bool {
+        crate::annotations::remove_qualifier_from(self.xml_element(), namespace_url, qualifier)
+    }
+
     /// The `listOfReplacedElements` child of this object, when the Hierarchical Model Composition
     /// package applies: the submodel components that this object replaces.
     ///
