@@ -646,3 +646,88 @@ fn log(message: &str) {
     };
     let _ = log.call1(&console, &JsValue::from_str(message));
 }
+
+// ------------------------------------------------------------------------------------------------
+// 5. The identifier checks: the syntax predicates and the free checks and suggestions.
+// ------------------------------------------------------------------------------------------------
+
+#[wasm_bindgen_test]
+fn the_syntax_predicates_answer_without_a_document() {
+    use biodivine_lib_sbml_wasm_sys::references::{
+        is_known_sbo_term, is_sbo_term, is_sid, is_unit_sid, is_xml_id,
+    };
+    assert!(is_sid("species_7"));
+    assert!(!is_sid("7species"));
+    assert!(is_unit_sid("per_second"));
+    assert!(!is_unit_sid("per-second"));
+    assert!(is_xml_id("meta-1"));
+    assert!(!is_xml_id("1meta"));
+    assert!(is_sbo_term("SBO:0000241"));
+    assert!(!is_sbo_term("SBO:241"));
+    assert!(is_known_sbo_term("SBO:0000241"));
+    assert!(!is_known_sbo_term("SBO:9999999"));
+}
+
+#[wasm_bindgen_test]
+fn the_free_checks_and_suggestions_keep_the_spaces_apart() {
+    let mut document = SbmlDocument::read(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+            <model id="m">
+                <listOfUnitDefinitions><unitDefinition id="per_second"/></listOfUnitDefinitions>
+                <listOfCompartments>
+                    <compartment id="c" constant="true"/>
+                    <compartment id="c_2" constant="true"/>
+                </listOfCompartments>
+                <listOfParameters><parameter id="p" value="1" constant="true"/></listOfParameters>
+            </model>
+        </sbml>"#,
+    )
+    .unwrap();
+    assert!(!document.is_sid_free("c").unwrap());
+    assert!(
+        document.is_sid_free("per_second").unwrap(),
+        "a unit id is not an SId"
+    );
+    assert!(!document.is_unit_sid_free("per_second").unwrap());
+    assert!(
+        !document.is_unit_sid_free("second").unwrap(),
+        "a predefined unit is reserved"
+    );
+    assert!(
+        document.is_unit_sid_free("c").unwrap(),
+        "an SId is not a unit id"
+    );
+    assert!(document.is_metaid_free("fresh-meta").unwrap());
+    assert!(!document.is_metaid_free("1bad").unwrap());
+    assert_eq!(document.suggest_free_sid("c").unwrap(), "c_3");
+    assert_eq!(
+        document.suggest_free_unit_sid("per_second").unwrap(),
+        "per_second_2"
+    );
+    // The scoped forms answer for the same model element.
+    let model = document.model().unwrap().expect("the model reads");
+    let element = model.element().unwrap();
+    assert!(!document.is_sid_free_in(&element, "c").unwrap());
+    assert_eq!(document.suggest_free_sid_in(&element, "c").unwrap(), "c_3");
+    // A scope that is not a model is refused.
+    let root = document.root().unwrap();
+    assert!(document.is_sid_free_in(&root, "c").is_err());
+    document.free();
+}
+
+#[wasm_bindgen_test]
+fn the_free_checks_scope_to_a_model_definition() {
+    let mut document = SbmlDocument::read(COMP).unwrap();
+    // `p80` is declared only in the model definition `moddef1`.
+    assert!(
+        document.is_sid_free("p80").unwrap(),
+        "free in the main model"
+    );
+    let definition = model_definition(&document, "moddef1");
+    assert!(!document.is_sid_free_in(&definition, "p80").unwrap());
+    assert_eq!(
+        document.suggest_free_sid_in(&definition, "p80").unwrap(),
+        "p80_2"
+    );
+    document.free();
+}

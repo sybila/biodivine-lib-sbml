@@ -1309,6 +1309,16 @@ EDITING_NAMES = {
     "references::rename::rename_metaid": "rename_metaid",
     "references::table::find_entry": "find_entry",
     "references::table::REFERENCE_TABLE": "REFERENCE_TABLE",
+    "references::identifiers::is_sid": "is_sid",
+    "references::identifiers::is_unit_sid": "is_unit_sid",
+    "references::identifiers::is_xml_id": "is_xml_id",
+    "references::identifiers::is_sbo_term": "is_sbo_term",
+    "references::identifiers::is_known_sbo_term": "is_known_sbo_term",
+    "references::identifiers::is_sid_free": "is_sid_free",
+    "references::identifiers::is_unit_sid_free": "is_unit_sid_free",
+    "references::identifiers::is_metaid_free": "is_metaid_free",
+    "references::identifiers::suggest_free_sid": "suggest_free_sid",
+    "references::identifiers::suggest_free_unit_sid": "suggest_free_unit_sid",
 }
 for _path, _name, _members in (
     ("math::infix::InfixError", "InfixDiagnostic", ("start", "end", "message")),

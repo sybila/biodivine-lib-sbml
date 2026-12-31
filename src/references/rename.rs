@@ -62,17 +62,13 @@
 //! ones and the listed-but-not-rewritten `comp` chain references, each carrying its `rewritten`
 //! flag. Renaming an identifier to itself is a no-op that returns an empty list.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use biodivine_lib_xml_dom::QualifiedName;
 
-use crate::constants::namespaces::is_core_namespace;
-use crate::core::reference::has_own_identifier_space;
 use crate::core::{BaseUnit, MetaId, Model, SId};
-use crate::references::scan::{
-    collect, is_local_parameter, is_shadowed, walk_document, Scope, Walked,
-};
+use crate::references::identifiers::{identifier_space, taken_in, taken_metaids, Space};
+use crate::references::scan::{collect, is_shadowed, walk_document, Scope, Walked};
 use crate::references::table::ReferenceKind;
 use crate::xml::XmlElement;
 
@@ -241,15 +237,12 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
     }
     let unit_space = space == Space::Unit;
 
-    // 2. The "already taken" check, against the space of the rename in this model: every `id` of
-    //    that space except the old value itself, and - in the unit space - the predefined unit
-    //    names, whose space rule 20401 keeps apart from the unit definitions'.
-    let taken: BTreeSet<String> = in_model
-        .iter()
-        .filter(|element| identifier_space(element) == space)
-        .filter_map(|element| attribute_value(element, "id"))
-        .filter(|value| value != old)
-        .collect();
+    // 2. The "already taken" check, against the shared taken set of the rename's space in
+    //    this model (the set the free checks and the suggestions read, so "free" and "a
+    //    rename would accept it" agree by construction), and - in the unit space - the
+    //    predefined unit names, whose space rule 20401 keeps apart from the unit definitions'.
+    //    The set holds the old value itself, but `new` differs from `old` here.
+    let taken = taken_in(model, space);
     if taken.contains(new) || (unit_space && BaseUnit::try_from(new).is_ok()) {
         return Err(RenameError::AlreadyTaken {
             value: new.to_string(),
@@ -372,12 +365,9 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         return Ok(Vec::new());
     }
 
-    // The "already taken" check: every `metaid` of the document is in the space.
-    let taken: BTreeSet<String> = walked
-        .iter()
-        .filter_map(|Walked { element, .. }| attribute_value(element, "metaid"))
-        .filter(|value| value != old)
-        .collect();
+    // The "already taken" check: the shared document-wide `metaid` set the free check
+    // reads. The set holds the old value itself, but `new` differs from `old` here.
+    let taken = taken_metaids(model);
     if taken.contains(new) {
         return Err(RenameError::AlreadyTaken {
             value: new.to_string(),
@@ -435,45 +425,11 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
     Ok(sites)
 }
 
-/// The identifier space an element's `id` belongs to, for an `SId` rename.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Space {
-    /// The model's `SId` namespace (rule `10301`).
-    SId,
-    /// The unit identifiers of the unit definitions (rules `10302`, `10311`).
-    Unit,
-    /// A space of its own: a local parameter's kinetic law, a `comp` port's port space.
-    Own,
-}
-
-/// The space the `id` of `element` declares an identifier in.
-fn identifier_space(element: &XmlElement) -> Space {
-    let is_unit_definition =
-        element.tag_name() == "unitDefinition" && is_core_namespace(&element.namespace_url());
-    if is_unit_definition {
-        Space::Unit
-    } else if is_local_parameter(element) || has_own_identifier_space(element) {
-        Space::Own
-    } else {
-        Space::SId
-    }
-}
-
 /// The namespace URL a qualified attribute name is written in, or `None` when it is in no
 /// namespace. The scan's `Site::into_public` reads the same value the same way.
 fn namespace_of(name: &QualifiedName) -> Option<String> {
     name.namespace()
         .map(|namespace| namespace.uri().to_string())
-}
-
-/// The value of the attribute with the local name `local` on `element`, whatever namespace it is
-/// written in (the first such attribute, the way [`XmlElement::get_attribute`] reads it).
-fn attribute_value(element: &XmlElement, local: &str) -> Option<String> {
-    element
-        .attributes()
-        .into_iter()
-        .find(|(name, _)| name.local_name_str() == local)
-        .map(|(_, text)| text.as_str().to_string())
 }
 
 /// The declaration site of `element`: the attribute with the local name `local` whose value is

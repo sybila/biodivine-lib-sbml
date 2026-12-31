@@ -22,6 +22,10 @@
 //!    a rename a nearer declaration would capture is refused, a value shared by an `SId` object
 //!    and a unit definition renames the `SId` object only, and a `metaid` rename reads the whole
 //!    document.
+//!  * **the identifier syntax and use**: the public predicates of [`is_sid`], [`is_unit_sid`],
+//!    [`is_xml_id`] and [`is_sbo_term`] (and [`is_known_sbo_term`]), and the free checks and
+//!    suggestions, which keep the `SId`, unit and `metaid` spaces apart the way the rename does
+//!    and scope `SId` use to the model (or model definition) asked about.
 
 use std::collections::BTreeMap;
 
@@ -29,8 +33,10 @@ use crate::arrays::validation::SIDREF_ATTRIBUTES;
 use crate::core::Model;
 use crate::layout::validation::GLYPH_TAGS;
 use crate::references::{
-    find_entry, references_to, references_to_metaid, rename_metaid, rename_sid, ReferenceBasis,
-    ReferenceKind, ReferenceSiteKind, RenameError, RenameSiteKind, REFERENCE_TABLE,
+    find_entry, is_known_sbo_term, is_metaid_free, is_sbo_term, is_sid, is_sid_free, is_unit_sid,
+    is_unit_sid_free, is_xml_id, references_to, references_to_metaid, rename_metaid, rename_sid,
+    suggest_free_sid, suggest_free_unit_sid, ReferenceBasis, ReferenceKind, ReferenceSiteKind,
+    RenameError, RenameSiteKind, REFERENCE_TABLE,
 };
 use crate::test_support::{rules_of, rules_of_sbml};
 use crate::validation::RuleSet;
@@ -2440,4 +2446,272 @@ fn a_metaid_reference_outside_the_main_model_is_found_and_renamed_from_it() {
     assert!(xml.contains(r#"metaid="pm_two""#), "{xml}");
     assert!(xml.contains(r#"groups:metaIdRef="pm_two""#), "{xml}");
     assert!(!xml.contains(r#""pm""#), "{xml}");
+}
+
+// ------------------------------------------------------------------------------------------
+// 7. The identifier syntax and use: the predicates, the free checks and the suggestions.
+// ------------------------------------------------------------------------------------------
+
+/// The syntax predicates read the validator's patterns: `SId` and `UnitSId` are the ASCII
+/// identifier, the `ID` of a `metaid` is wider (hyphens and colons, Unicode letters), and an
+/// SBO term is a shape, not a membership.
+#[test]
+fn the_identifier_syntax_predicates_read_the_validator_patterns() {
+    for valid in ["a", "_a", "a1", "species_7", "_"] {
+        assert!(is_sid(valid), "{valid:?} is an SId");
+        assert!(is_unit_sid(valid), "{valid:?} is a UnitSId");
+    }
+    for invalid in ["", "1a", "a b", "a-b", "a:b", "a.b", "é"] {
+        assert!(!is_sid(invalid), "{invalid:?} is not an SId");
+        assert!(!is_unit_sid(invalid), "{invalid:?} is not a UnitSId");
+    }
+    for valid in ["a", "_a", "a-1", "a:b", "meta.1", "é"] {
+        assert!(is_xml_id(valid), "{valid:?} is an XML ID");
+    }
+    for invalid in ["", "1a", "a b", "-a", ".a"] {
+        assert!(!is_xml_id(invalid), "{invalid:?} is not an XML ID");
+    }
+    assert!(is_sbo_term("SBO:0000000"));
+    assert!(is_sbo_term("SBO:9999999"), "syntax, not membership");
+    for invalid in [
+        "",
+        "SBO:000000",
+        "SBO:00000000",
+        "sbo:0000000",
+        "SBML:0000000",
+    ] {
+        assert!(!is_sbo_term(invalid), "{invalid:?} is not an SBO term");
+    }
+    assert!(is_known_sbo_term("SBO:0000241"));
+    assert!(
+        !is_known_sbo_term("SBO:9999999"),
+        "well-formed but outside the bundled table"
+    );
+    assert!(!is_known_sbo_term("SBO:000000"));
+}
+
+/// A model that declares the same value in both model-wide spaces and a value in a space of
+/// its own, so the free checks can be told apart.
+const TWO_SPACES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfUnitDefinitions>
+      <unitDefinition id="u"/>
+      <unitDefinition id="only_unit"/>
+    </listOfUnitDefinitions>
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfParameters>
+      <parameter id="u" value="1" constant="true"/>
+      <parameter id="p" value="1" constant="true"/>
+    </listOfParameters>
+    <listOfReactions>
+      <reaction id="r" reversible="false">
+        <listOfReactants/><listOfProducts/>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math>
+          <listOfLocalParameters><localParameter id="only_local" value="1"/></listOfLocalParameters>
+        </kineticLaw>
+      </reaction>
+    </listOfReactions>
+    <notes><body xmlns="http://www.w3.org/1999/xhtml"><span id="payload_id">text</span></body></notes>
+  </model>
+</sbml>"#;
+
+#[test]
+fn the_free_checks_keep_the_sid_and_unit_spaces_apart() {
+    let document = Sbml::read_str(TWO_SPACES).expect("reads");
+    let model = model_of(&document);
+    // Declared in the SId space, the model id included.
+    for taken in ["c", "p", "u", "m"] {
+        assert!(!is_sid_free(&model, taken), "{taken} is taken as an SId");
+    }
+    // Declared only in the unit space, or only in a kinetic law: free as an SId.
+    for free in ["only_unit", "only_local", "payload_id"] {
+        assert!(is_sid_free(&model, free), "{free} is free as an SId");
+    }
+    // Declared in the unit space, or reserved as a predefined unit.
+    for taken in ["u", "only_unit", "second", "litre"] {
+        assert!(
+            !is_unit_sid_free(&model, taken),
+            "{taken} is taken as a UnitSId"
+        );
+    }
+    // Declared only as an SId: free as a UnitSId.
+    for free in ["c", "p", "only_local"] {
+        assert!(
+            is_unit_sid_free(&model, free),
+            "{free} is free as a UnitSId"
+        );
+    }
+    // A syntactically invalid value is never free, in either space.
+    assert!(!is_sid_free(&model, "1bad"));
+    assert!(!is_unit_sid_free(&model, "1bad"));
+    assert!(!is_sid_free(&model, ""));
+}
+
+/// A `metaid` is document-wide: the root, the model and a model definition all hold one, and
+/// a hyphenated value is syntactically valid.
+#[test]
+fn the_metaid_free_check_reads_the_whole_document() {
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true"
+      metaid="root_meta">
+  <model id="m" metaid="model_meta"/>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="d" metaid="definition_meta"/>
+  </comp:listOfModelDefinitions>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    for taken in ["root_meta", "model_meta", "definition_meta"] {
+        assert!(!is_metaid_free(&model, taken), "{taken} is taken");
+    }
+    assert!(is_metaid_free(&model, "new-meta"));
+    assert!(!is_metaid_free(&model, "1bad"));
+}
+
+/// The `SId` namespace of a model definition is its own: a value taken there is free in the
+/// main model, and a suggestion in one does not see the other's identifiers.
+#[test]
+fn the_free_checks_scope_to_the_model_definition_asked_about() {
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true">
+  <model id="m">
+    <listOfParameters><parameter id="p" value="1" constant="true"/></listOfParameters>
+  </model>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="d">
+      <listOfParameters>
+        <parameter id="p" value="1" constant="true"/>
+        <parameter id="q" value="1" constant="true"/>
+      </listOfParameters>
+    </comp:modelDefinition>
+  </comp:listOfModelDefinitions>
+</sbml>"#,
+    )
+    .expect("reads");
+    let main = model_of(&document);
+    let definition = model_definition(&document, "d");
+    assert!(!is_sid_free(&main, "p"));
+    assert!(!is_sid_free(&definition, "p"));
+    assert!(
+        is_sid_free(&main, "q"),
+        "the definition's identifier is free in the main model"
+    );
+    assert!(!is_sid_free(&definition, "q"));
+    assert_eq!(suggest_free_sid(&main, "q").as_str(), "q");
+    assert_eq!(suggest_free_sid(&definition, "q").as_str(), "q_2");
+}
+
+/// The suggestion is the base itself when free, the first suffixed name when taken, and a
+/// sanitised base when the base is not an `SId`; every answer is free in the space asked for.
+#[test]
+fn the_suggestions_propose_the_first_free_name() {
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfUnitDefinitions><unitDefinition id="per_second"/></listOfUnitDefinitions>
+    <listOfCompartments>
+      <compartment id="c" constant="true"/>
+      <compartment id="c_2" constant="true"/>
+    </listOfCompartments>
+    <listOfParameters><parameter id="p" value="1" constant="true"/></listOfParameters>
+  </model>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    assert_eq!(suggest_free_sid(&model, "fresh").as_str(), "fresh");
+    assert_eq!(suggest_free_sid(&model, "c").as_str(), "c_3");
+    assert_eq!(suggest_free_sid(&model, "c_2").as_str(), "c_2_2");
+    assert_eq!(
+        suggest_free_sid(&model, "1st compartment!").as_str(),
+        "_1st_compartment_"
+    );
+    assert_eq!(suggest_free_sid(&model, "").as_str(), "id");
+    for base in ["fresh", "c", "1st compartment!", "", "p"] {
+        let suggested = suggest_free_sid(&model, base);
+        assert!(is_sid(suggested.as_str()), "{suggested}");
+        assert!(
+            is_sid_free(&model, suggested.as_str()),
+            "{suggested} is free"
+        );
+    }
+    // The unit suggestion reads the unit space: `p` is an SId, not a unit, and `second` is
+    // reserved without a declaration.
+    assert_eq!(suggest_free_unit_sid(&model, "p").as_str(), "p");
+    assert_eq!(
+        suggest_free_unit_sid(&model, "per_second").as_str(),
+        "per_second_2"
+    );
+    assert_eq!(suggest_free_unit_sid(&model, "second").as_str(), "second_2");
+    assert!(is_unit_sid_free(
+        &model,
+        suggest_free_unit_sid(&model, "per_second").as_str()
+    ));
+}
+
+/// The free check and the rename agree: a suggested name renames through, and a taken one is
+/// refused as `AlreadyTaken`, which is the same set the free check reads.
+#[test]
+fn the_free_check_agrees_with_the_rename_taken_check() {
+    let document = Sbml::read_str(TWO_SPACES).expect("reads");
+    let model = model_of(&document);
+    assert_eq!(
+        rename_sid(&model, "c", "u").unwrap_err(),
+        RenameError::AlreadyTaken {
+            value: "u".to_string()
+        },
+        "a value taken in the SId space is refused"
+    );
+    let suggested = suggest_free_sid(&model, "c");
+    assert!(is_sid_free(&model, suggested.as_str()));
+    rename_sid(&model, "c", suggested.as_str()).expect("a free suggestion renames through");
+    assert!(!is_sid_free(&model, suggested.as_str()));
+}
+
+/// A package identifier counts as taken in the `SId` space: the attribute's local name `id`
+/// puts it there, whatever prefix writes it, so a `groups:id` and an `fbc:id` are taken
+/// exactly like a core `id`, and a suggestion does not propose either.
+#[test]
+fn a_package_prefixed_id_is_taken_in_the_sid_space() {
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1" groups:required="false"
+      xmlns:fbc="http://www.sbml.org/sbml/level3/version2/fbc/version2" fbc:required="false">
+  <model id="m">
+    <listOfParameters>
+      <parameter groups:id="by_package" groups:kind="partOf" constant="true"/>
+    </listOfParameters>
+    <fbc:listOfGeneProducts>
+      <fbc:geneProduct fbc:id="gene_1" fbc:label="gene 1"/>
+    </fbc:listOfGeneProducts>
+  </model>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    assert!(
+        !is_sid_free(&model, "by_package"),
+        "a `groups:id` is in the SId namespace"
+    );
+    assert!(
+        !is_sid_free(&model, "gene_1"),
+        "an `fbc:id` is in the SId namespace"
+    );
+    assert_eq!(suggest_free_sid(&model, "gene_1").as_str(), "gene_1_2");
+    assert_eq!(
+        rename_sid(&model, "m", "gene_1").unwrap_err(),
+        RenameError::AlreadyTaken {
+            value: "gene_1".to_string()
+        },
+        "the rename reads the same taken set"
+    );
 }
