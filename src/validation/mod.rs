@@ -249,6 +249,8 @@ pub(crate) use profile::run_analysis;
 pub use profile::{RuleCategory, ValidationProfile};
 
 pub(crate) use identifier_union::{identifier_union_conflicts, IdentifierUnion};
+#[cfg(test)]
+pub(crate) use model_index::{index_constructions, open_registrations};
 pub(crate) use model_index::{register_for_walk, with_model_index_of, ModelIndex, ObjectClass};
 pub(crate) use package_namespace_declarations::validate_package_namespace_declarations;
 pub(crate) use package_rules::validate_package_rules;

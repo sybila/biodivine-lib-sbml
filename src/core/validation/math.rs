@@ -13,7 +13,7 @@ use crate::core::validation::{
 use crate::core::{BaseUnit, FunctionDefinition, KineticLaw, Model, SId};
 use crate::math::Math;
 use crate::validation::{with_model_index_of, ModelIndex, ObjectClass};
-use crate::xml::{XmlElement, XmlProperty, XmlWrapper};
+use crate::xml::{XmlElement, XmlWrapper};
 use crate::{Sbml, SbmlIssue, SbmlResult};
 
 /// The `definitionURL` value of the `rateOf` csymbol, the one symbol of the SBML subset that
@@ -106,8 +106,14 @@ impl Math {
         // addition, which is why the Version 1 specification has nothing to say about it.
         if !is_level_3_version_1(self.xml_element()) {
             self.apply_rule_10223(issues);
-            self.apply_rule_10224(issues);
-            self.apply_rule_10225(issues);
+            // The `rateOf` rules ask the same model questions for every formula, so they read
+            // the index of the enclosing model too, rather than rebuilding the rule lists and
+            // re-scanning the model's objects for every formula (see
+            // `src/validation/model_index.rs`).
+            with_model_index_of(self.xml_element(), |index| {
+                self.apply_rule_10224(issues, index);
+                self.apply_rule_10225(issues, index);
+            });
         }
         // Rule 10222 (Level 2 Version 5 alone): no ci may name a zero-dimensional compartment.
         // The check gates itself.
@@ -969,11 +975,7 @@ impl Math {
     /// The target of a *rateOf* **csymbol** function must not appear as the *variable* of an
     /// [AssignmentRule](crate::core::rule::AssignmentRule), nor may its value be determined by an
     /// [AlgebraicRule](crate::core::rule::AlgebraicRule).
-    pub(crate) fn apply_rule_10224(&self, issues: &mut Vec<SbmlIssue>) {
-        let model = Model::for_child_element(self.xml_element()).unwrap();
-        let assignment_rule_variables = model.assignment_rule_variables();
-        let algebraic_rule_parameters = model.algebraic_rule_ci_variables();
-
+    pub(crate) fn apply_rule_10224(&self, issues: &mut Vec<SbmlIssue>, index: &ModelIndex) {
         for ci in self.rate_of_targets() {
             let value = ci.interpreted_text();
             // A content that is not an SId is skipped: no rule of the specification
@@ -982,15 +984,17 @@ impl Math {
             let Ok(value_id) = SId::try_from(value) else {
                 continue;
             };
-            let is_target_constant = model.is_rateof_target_constant(value_id.as_str());
+            let is_target_constant = index.is_rateof_target_constant(value_id.as_str());
 
-            if assignment_rule_variables.contains(&value_id) {
+            if index.contains_assignment_rule_variable(value_id.as_str()) {
                 let message = format!(
                     "The value of target ('{value_id}') of rateOf <csymbol> \
                 found as a variable of <assignmentRule>."
                 );
                 issues.push(SbmlIssue::new("10224", &ci, message));
-            } else if !is_target_constant && algebraic_rule_parameters.contains(&value_id) {
+            } else if !is_target_constant
+                && index.contains_algebraic_rule_ci_variable(value_id.as_str())
+            {
                 let message = format!(
                     "The value of target ('{value_id}') of rateOf <csymbol> \
                 determined by an <algebraicRule>."
@@ -1005,37 +1009,33 @@ impl Math {
     /// *hasOnlySubstanceUnits* value of *"false"*, the **compartment** of that [Species](crate::core::species::Species)
     /// must not appear as the *variable* of an [AssignmentRule](crate::core::rule::AssignmentRule),
     /// nor may its *size* be determined by an [AlgebraicRule](crate::core::rule::AlgebraicRule).
-    pub(crate) fn apply_rule_10225(&self, issues: &mut Vec<SbmlIssue>) {
-        let model = Model::for_child_element(self.xml_element()).unwrap();
-        let assignment_rule_variables = model.assignment_rule_variables();
-        let algebraic_ci_values = model.algebraic_rule_ci_variables();
-
+    pub(crate) fn apply_rule_10225(&self, issues: &mut Vec<SbmlIssue>, index: &ModelIndex) {
         for ci in self.rate_of_targets() {
             let value = ci.interpreted_text();
 
-            let Some(species) = model.find_species(value.as_str()) else {
+            let Some(species) = index.species_by_id(value.as_str()) else {
                 continue;
             };
 
             // The species and the compartment are other objects than the one the walk guards, so
             // an attribute of theirs may be missing or malformed. The type check reports that, and
             // this rule has nothing to compare.
-            let Ok(Some(false)) = XmlProperty::get_checked(&species.has_only_substance_units())
-            else {
+            if species.has_only_substance_units != Some(false) {
+                continue;
+            }
+            let Some(compartment_id) = &species.compartment else {
                 continue;
             };
-            let Ok(Some(compartment_id)) = XmlProperty::get_checked(&species.compartment()) else {
+            let Some(constant) = index.compartment_constant(compartment_id) else {
                 continue;
             };
-            let Some(compartment) = model.find_compartment(compartment_id.as_str()) else {
-                continue;
-            };
-            let constant = XmlProperty::get_checked(&compartment.constant());
 
-            if assignment_rule_variables.contains(&compartment_id) {
+            if index.contains_assignment_rule_variable(compartment_id) {
                 let message = format!("The <compartment> with id '{compartment_id}' found as the [variable] of an <assignmentRule>.");
                 issues.push(SbmlIssue::new("10225", &ci, message));
-            } else if constant == Ok(Some(false)) && algebraic_ci_values.contains(&compartment_id) {
+            } else if constant == Some(false)
+                && index.contains_algebraic_rule_ci_variable(compartment_id)
+            {
                 let message = format!("The <compartment>'s size with id '{compartment_id}' is possible to determine by an <algebraicRule>.");
                 issues.push(SbmlIssue::new("10225", &ci, message));
             }
@@ -1944,6 +1944,124 @@ mod tests {
                 issues_of(&document)
             );
         }
+    }
+
+    /// A generated Level 3 Version 2 model with `COUNT` assignment-rule parameters, `COUNT`
+    /// algebraic-rule parameters, `COUNT` initial assignments taking `rateOf` of one of the
+    /// two, and a species per compartment whose compartment is an assignment-rule variable
+    /// for the first half and appears in an algebraic rule for the second.
+    ///
+    /// The shape is the one that was quadratic: every formula used to rebuild the
+    /// assignment-rule and algebraic-rule lists of the whole model, so validation grew with
+    /// the square of the number of rules. The test pins the linear shape instead: one model
+    /// index for the whole validation call, every `rateOf` reported by the rule that owns
+    /// it, and a bound generous enough for a debug build but far below the minutes the
+    /// per-formula lists took at this size in release.
+    #[test]
+    fn a_large_level_3_version_2_model_validates_from_one_model_index() {
+        use crate::validation::{index_constructions, open_registrations};
+        const COUNT: usize = 5000;
+        let mathml = "http://www.w3.org/1998/Math/MathML";
+        let rate_of = |target: &str| {
+            format!(
+                r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf">r</csymbol><ci>{target}</ci></apply>"#
+            )
+        };
+        let mut parameters = String::new();
+        let mut compartments = String::new();
+        let mut species = String::new();
+        let mut rules = String::new();
+        let mut initial_assignments = String::new();
+        for i in 0..COUNT {
+            parameters.push_str(&format!(
+                r#"<parameter id="p{i}" value="1" constant="false"/>"#
+            ));
+            parameters.push_str(&format!(
+                r#"<parameter id="q{i}" value="1" constant="false"/>"#
+            ));
+            parameters.push_str(&format!(
+                r#"<parameter id="r{i}" value="1" constant="false"/>"#
+            ));
+            // The first half of the rateOf targets is an assignment-rule variable, the
+            // second half appears only in an algebraic rule.
+            if i < COUNT / 2 {
+                rules.push_str(&format!(
+                    r#"<assignmentRule variable="p{i}"><math xmlns="{mathml}"><cn>1</cn></math></assignmentRule>"#
+                ));
+            } else {
+                rules.push_str(&format!(
+                    r#"<algebraicRule><math xmlns="{mathml}"><apply><plus/><ci>q{i}</ci><cn>1</cn></apply></math></algebraicRule>"#
+                ));
+            }
+            let target = if i < COUNT / 2 {
+                format!("p{i}")
+            } else {
+                format!("q{i}")
+            };
+            initial_assignments.push_str(&format!(
+                r#"<initialAssignment symbol="r{i}"><math xmlns="{mathml}">{}</math></initialAssignment>"#,
+                rate_of(&target)
+            ));
+            // A species per compartment: the compartment is an assignment-rule variable
+            // for the first half and an algebraic-rule ci for the second, so every
+            // rateOf of a species reports 10225.
+            compartments.push_str(&format!(
+                r#"<compartment id="d{i}" spatialDimensions="3" constant="false"/>"#
+            ));
+            species.push_str(&format!(
+                r#"<species id="s{i}" compartment="d{i}" hasOnlySubstanceUnits="false" constant="false"/>"#
+            ));
+            if i < COUNT / 2 {
+                rules.push_str(&format!(
+                    r#"<assignmentRule variable="d{i}"><math xmlns="{mathml}"><cn>1</cn></math></assignmentRule>"#
+                ));
+            } else {
+                rules.push_str(&format!(
+                    r#"<algebraicRule><math xmlns="{mathml}"><ci>d{i}</ci></math></algebraicRule>"#
+                ));
+            }
+            initial_assignments.push_str(&format!(
+                r#"<initialAssignment symbol="r{i}"><math xmlns="{mathml}">{}</math></initialAssignment>"#,
+                rate_of(&format!("s{i}"))
+            ));
+        }
+        let document = format!(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                 <model>
+                   <listOfCompartments>{compartments}</listOfCompartments>
+                   <listOfSpecies>{species}</listOfSpecies>
+                   <listOfParameters>{parameters}</listOfParameters>
+                   <listOfRules>{rules}</listOfRules>
+                   <listOfInitialAssignments>{initial_assignments}</listOfInitialAssignments>
+                 </model>
+               </sbml>"#
+        );
+        let sbml = Sbml::read_str(&document).expect("the generated document is well-formed XML");
+        let before = index_constructions();
+        let started = std::time::Instant::now();
+        let issues = sbml.validate().expect("validation runs");
+        let elapsed = started.elapsed();
+        assert_eq!(
+            index_constructions(),
+            before + 1,
+            "one model index for the whole validation call: {issues:?}"
+        );
+        assert_eq!(open_registrations(), 0, "no registration outlives the call");
+        assert!(
+            elapsed < std::time::Duration::from_secs(30),
+            "validation of {COUNT} rateOf targets took {elapsed:?}"
+        );
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10224").count(),
+            COUNT,
+            "every rateOf of a rule-determined parameter reports 10224: {:?}",
+            issues.iter().map(|it| it.rule()).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            issues.iter().filter(|it| it.rule() == "10225").count(),
+            COUNT,
+            "every rateOf of a species in a rule-determined compartment reports 10225"
+        );
     }
 
     /// A Level 3 Version 2 document with the parameter `p`, the function `f` and the given

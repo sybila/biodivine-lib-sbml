@@ -289,26 +289,26 @@ impl Event {
         list_of_event_assignments: &XmlList<EventAssignment>,
         issues: &mut Vec<SbmlIssue>,
     ) {
-        // The walk reaches an event assignment list only inside a model, so the lookup cannot
-        // fail.
-        let model = Model::for_child_element(list_of_event_assignments.xml_element()).unwrap();
-        let assignment_rule_variables = model.assignment_rule_variables();
-
-        for event_assignment in list_of_event_assignments.iter() {
-            let Some(value) = XmlProperty::get_checked(&event_assignment.variable())
-                .ok()
-                .flatten()
-            else {
-                continue;
-            };
-            if assignment_rule_variables.contains(&value) {
-                let message = format!(
-                    "The variable ('{value}') of <eventAssignment> found \
+        // The walk reaches an event assignment list only inside a model, and the index of
+        // that model - built once per validation call - holds the assignment-rule variables
+        // of the model, instead of rebuilding the list for every event.
+        crate::validation::with_model_index_of(list_of_event_assignments.xml_element(), |index| {
+            for event_assignment in list_of_event_assignments.iter() {
+                let Some(value) = XmlProperty::get_checked(&event_assignment.variable())
+                    .ok()
+                    .flatten()
+                else {
+                    continue;
+                };
+                if index.contains_assignment_rule_variable(value.as_str()) {
+                    let message = format!(
+                        "The variable ('{value}') of <eventAssignment> found \
                 as a variable of <assignmentRule>."
-                );
-                issues.push(SbmlIssue::new("10306", &event_assignment, message));
+                    );
+                    issues.push(SbmlIssue::new("10306", &event_assignment, message));
+                }
             }
-        }
+        });
     }
 }
 
@@ -431,6 +431,30 @@ mod tests {
       </event>
     </listOfEvents>"#
         )
+    }
+
+    /// Rule 10306: an event assignment may not name the variable of an assignment rule,
+    /// read from the model index of the validation call rather than a list rebuilt per event.
+    #[test]
+    fn an_event_assignment_may_not_name_an_assignment_rule_variable() {
+        let body = format!(
+            r#"<listOfCompartments><compartment id="c" constant="false"/></listOfCompartments>
+               <listOfRules>
+                 <assignmentRule variable="c"><math xmlns="{MATH}"><cn>1</cn></math></assignmentRule>
+               </listOfRules>
+               <listOfEvents>
+                 <event id="e" useValuesFromTriggerTime="true">
+                   <trigger persistent="true" initialValue="true"><math xmlns="{MATH}"><cn>1</cn></math></trigger>
+                   <listOfEventAssignments>
+                     <eventAssignment variable="c"><math xmlns="{MATH}"><cn>1</cn></math></eventAssignment>
+                   </listOfEventAssignments>
+                 </event>
+               </listOfEvents>"#
+        );
+        assert!(
+            rules_of(&document("2", &body)).contains("10306"),
+            "the event assignment names an assignment-rule variable"
+        );
     }
 
     /// Rule 21203: an empty `listOfEventAssignments` of the event is the fault at Level 3
