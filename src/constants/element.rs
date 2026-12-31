@@ -2280,7 +2280,11 @@ pub(crate) const UNIQUE_CHILD_RULES: &[(&str, &str, &str)] = &[
     ("boundingBox", "position", "layout-21303"),
     ("boundingBox", "dimensions", "layout-21303"),
     ("curve", "listOfCurveSegments", "layout-21403"),
-    ("graphicalObject", "boundingBox", "layout-20403"),
+    // A `graphicalObject` must contain *exactly one* `boundingBox` (rule `layout-20407`), so a
+    // second one is reported under the exactly-one rule, as a missing one is through
+    // `REQUIRED_CHILD_RULES` - not under `layout-20403`, which is the package half of the
+    // content model and answers a stray Layout child of a `graphicalObject` (`CHILD_RULES`).
+    ("graphicalObject", "boundingBox", "layout-20407"),
     ("compartmentGlyph", "boundingBox", "layout-20503"),
     ("speciesGlyph", "boundingBox", "layout-20603"),
     ("reactionGlyph", "boundingBox", "layout-20703"),

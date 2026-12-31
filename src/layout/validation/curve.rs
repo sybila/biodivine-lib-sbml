@@ -130,79 +130,6 @@ pub(crate) fn check_curve_segment_discriminator(
     }
 }
 
-/// One way the children of a curve segment can violate the rule of its variant.
-///
-/// The analysis is shared by the two variants because their rules say the same two things ("must
-/// specify these point elements" and "no other elements from the Layout namespace are permitted"),
-/// while the rule id, and therefore the report, belongs to the variant: the caller decides which
-/// rule id a problem is reported under.
-enum CurveSegmentProblem {
-    /// A point the variant requires is absent.
-    Missing(&'static str),
-    /// A point the variant requires appears more than once.
-    Repeated(&'static str),
-    /// An element from the Layout namespace that the variant does not permit.
-    NotPermitted(XmlElement, String),
-}
-
-impl CurveSegmentProblem {
-    /// The element the problem is reported on and the message that explains it.
-    fn describe<'a>(&'a self, segment: &'a XmlElement) -> (&'a XmlElement, String) {
-        let element = segment.tag_name();
-        match self {
-            CurveSegmentProblem::Missing(name) => (
-                segment,
-                format!("Missing required child <{name}> of the element <{element}>."),
-            ),
-            CurveSegmentProblem::Repeated(name) => (
-                segment,
-                format!("Multiple instances of child <{name}> found in element <{element}>."),
-            ),
-            CurveSegmentProblem::NotPermitted(child, name) => (
-                child,
-                format!(
-                    "Unknown child <{name}> of the element <{element}>: no other element from the \
-                     Layout namespace is permitted here."
-                ),
-            ),
-        }
-    }
-}
-
-/// The children of a curve segment that violate the rule of a variant with the given points.
-///
-/// The rule names the points the segment must specify ("must specify the two Point elements
-/// `start` and `end`", the four of a cubic bezier respectively) and forbids every other element
-/// from the Layout namespace, so a missing point, a repeated point and a foreign Layout element are
-/// all findings of the same rule. A child in another namespace (the `notes` and `annotation`
-/// subobjects of `SBase`) is not a Layout element and is not a finding.
-fn curve_segment_problems(
-    xml_element: &XmlElement,
-    points: &[&'static str],
-) -> Vec<CurveSegmentProblem> {
-    let children = xml_element.child_elements();
-    let mut problems = Vec::new();
-    for name in points {
-        let mut matching = children.iter().filter(|child| is_layout_point(child, name));
-        if matching.next().is_none() {
-            problems.push(CurveSegmentProblem::Missing(name));
-        } else if matching.next().is_some() {
-            problems.push(CurveSegmentProblem::Repeated(name));
-        }
-    }
-
-    for child in children {
-        let name = child.tag_name();
-        if is_package_element(&child, NS_LAYOUT.0) && !points.contains(&name.as_str()) {
-            problems.push(CurveSegmentProblem::NotPermitted(
-                child,
-                name.as_str().to_string(),
-            ));
-        }
-    }
-    problems
-}
-
 /// Whether `element` is the Layout point named `name`.
 ///
 /// A point is an element of the Layout namespace, so a foreign `<foo:start/>` is not one. Matching
@@ -215,25 +142,144 @@ fn is_layout_point(element: &XmlElement, name: &str) -> bool {
     element.tag_name().as_str() == name && is_package_element(element, NS_LAYOUT.0)
 }
 
-/// ### Rule layout-21503
-/// A `LineSegment` must specify the two `Point` elements `start` and `end`. No other elements from
-/// the Layout namespace are permitted on a `LineSegment`.
-pub(crate) fn check_line_segment_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    for problem in curve_segment_problems(xml_element, &["start", "end"]) {
-        let (target, message) = problem.describe(xml_element);
-        issues.push(SbmlIssue::new("layout-21503", target, message));
+/// How many Layout points named `name` `xml_element` carries.
+fn layout_point_count(xml_element: &XmlElement, name: &str) -> usize {
+    xml_element
+        .child_elements()
+        .into_iter()
+        .filter(|child| is_layout_point(child, name))
+        .count()
+}
+
+/// Report every point of `points` that `xml_element` does not carry, under `rule`.
+///
+/// A missing point is a finding of the rule of the shape the segment is: `layout-21503`
+/// for a `LineSegment` and `layout-21603` for a `CubicBezier`, whose four points its own
+/// rule names. The message and the element the report lands on are the ones the check
+/// used for both variants before the ownership of the points was split.
+fn report_missing_points(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    points: &[&'static str],
+    rule: &'static str,
+) {
+    let element = xml_element.tag_name();
+    for name in points {
+        if layout_point_count(xml_element, name) == 0 {
+            let message = format!("Missing required child <{name}> of the element <{element}>.");
+            issues.push(SbmlIssue::new(rule, xml_element, message));
+        }
     }
 }
 
-/// ### Rule layout-21603
-/// A `CubicBezier` must specify the four `Point` elements `start`, `basePoint1`, `basePoint2` and
-/// `end`. No other elements from the Layout namespace are permitted on a `CubicBezier`.
-pub(crate) fn check_cubic_bezier_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
-    for problem in
-        curve_segment_problems(xml_element, &["start", "basePoint1", "basePoint2", "end"])
-    {
-        let (target, message) = problem.describe(xml_element);
-        issues.push(SbmlIssue::new("layout-21603", target, message));
+/// Report every point of `points` that `xml_element` carries more than once, under `rule`.
+///
+/// A repeated point is a finding of the rule of the class that owns the point, not of
+/// the shape the segment is: `start` and `end` are a `LineSegment`'s points, so a
+/// duplicated one on a `CubicBezier` is `layout-21503`, and only the base points are a
+/// `CubicBezier`'s own, repeated under `layout-21603`.
+fn report_repeated_points(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    points: &[&'static str],
+    rule: &'static str,
+) {
+    let element = xml_element.tag_name();
+    for name in points {
+        if layout_point_count(xml_element, name) > 1 {
+            let message =
+                format!("Multiple instances of child <{name}> found in element <{element}>.");
+            issues.push(SbmlIssue::new(rule, xml_element, message));
+        }
+    }
+}
+
+/// Report every Layout-namespace child whose name is not in `permitted`, under `rule`.
+///
+/// A child in another namespace (the `notes` and `annotation` subobjects of `SBase`) is not a
+/// Layout element and is not a finding here: the core half of the content sentence is reported
+/// by [`check_curve_segment_variant_rules`], and a foreign element is its own namespace's
+/// business.
+fn report_unpermitted_layout_children(
+    xml_element: &XmlElement,
+    issues: &mut Vec<SbmlIssue>,
+    permitted: &[&'static str],
+    rule: &'static str,
+) {
+    let element = xml_element.tag_name();
+    for child in xml_element.child_elements() {
+        let name = child.tag_name();
+        if is_package_element(&child, NS_LAYOUT.0) && !permitted.contains(&name.as_str()) {
+            let message = format!(
+                "Unknown child <{name}> of the element <{element}>: no other element from the \
+                 Layout namespace is permitted here."
+            );
+            issues.push(SbmlIssue::new(rule, &child, message));
+        }
+    }
+}
+
+/// ### Rules layout-21503 and layout-21603
+/// The `Point` children of a curve segment, by the shape its `xsi:type` names.
+///
+/// The two rules divide the points two ways, and the division is not the same for a
+/// point that is missing and a point that is repeated:
+///
+/// * **Missing** follows the shape: `layout-21503` ("A LineSegment must specify the two
+///   Point elements `start` and `end`") for a `LineSegment`, and `layout-21603` ("A
+///   CubicBezier must specify the four Point elements `start`, `basePoint1`, `basePoint2`
+///   and `end`") for a `CubicBezier`, whose rule names all four.
+/// * **Repeated** follows the class that owns the point: `start` and `end` are a
+///   `LineSegment`'s points, so a duplicated one is `layout-21503` on a `CubicBezier`
+///   too (`layout-21503-fail-01-05`/`-01-06`), and only a duplicated base point is
+///   `layout-21603`.
+///
+/// A stray Layout child is reported under the rule of the shape it breaks:
+/// `layout-21503` for a `LineSegment`, which permits no other Layout element - so a
+/// `basePoint` on a line segment is a stray under `layout-21503` - and `layout-21603`
+/// for a `CubicBezier`.
+///
+/// A segment whose discriminator is missing or names no shape gets no report from this
+/// check: `layout-10401`/`layout-10402` already report the discriminator, and without a
+/// shape the check cannot tell whether a `basePoint` is a required point of a `CubicBezier`
+/// or a stray element of a `LineSegment`. The check stays silent, as
+/// [`check_curve_segment_variant_rules`] does for the same reason.
+pub(crate) fn check_curve_segment_children(xml_element: &XmlElement, issues: &mut Vec<SbmlIssue>) {
+    let Some(xsi_type) = read_xsi_type(xml_element) else {
+        return;
+    };
+    match xsi_type {
+        XsiType::LineSegment => {
+            report_missing_points(xml_element, issues, &["start", "end"], "layout-21503");
+            report_repeated_points(xml_element, issues, &["start", "end"], "layout-21503");
+            report_unpermitted_layout_children(
+                xml_element,
+                issues,
+                &["start", "end"],
+                "layout-21503",
+            );
+        }
+        XsiType::CubicBezier => {
+            report_missing_points(
+                xml_element,
+                issues,
+                &["start", "basePoint1", "basePoint2", "end"],
+                "layout-21603",
+            );
+            report_repeated_points(xml_element, issues, &["start", "end"], "layout-21503");
+            report_repeated_points(
+                xml_element,
+                issues,
+                &["basePoint1", "basePoint2"],
+                "layout-21603",
+            );
+            report_unpermitted_layout_children(
+                xml_element,
+                issues,
+                &["start", "basePoint1", "basePoint2", "end"],
+                "layout-21603",
+            );
+        }
     }
 }
 
@@ -384,8 +430,8 @@ impl SbmlValidable for CubicBezier {
 
         // The points of the segment: a point the document does not have is reported by the
         // element check of the segment (rule `layout-21603`, which the type-check pass runs
-        // through `check_cubic_bezier_children`), so the walk only descends into the ones it has
-        // instead of reading a required child that is not there.
+        // through `check_curve_segment_children`), so the walk only descends into the ones it
+        // has instead of reading a required child that is not there.
         if self.start().get_raw().is_some() {
             self.start()
                 .get()

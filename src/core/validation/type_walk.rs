@@ -52,7 +52,7 @@ use crate::core::{
     SpeciesReference, Unit, UnitDefinition,
 };
 use crate::groups::{Group, Member};
-use crate::layout::validation::curve::{check_cubic_bezier_children, check_line_segment_children};
+use crate::layout::validation::curve::check_curve_segment_children;
 use crate::layout::{
     CompartmentGlyph, GeneralGlyph, GraphicalObject, Layout, LineSegment, ReactionGlyph,
     ReferenceGlyph, SpeciesGlyph, SpeciesReferenceGlyph, TextGlyph, XsiType,
@@ -730,14 +730,16 @@ fn walk(
         View::LineSegment => {
             check.tick()?;
             // The discriminator decides which variant this element is, and the two variants have
-            // different requirements, so it is read first: an element whose discriminator is
-            // unusable is checked as a line segment, which is also what its element name says.
+            // different requirements, so it is read first. An element whose discriminator is
+            // unusable is not checked as either variant: `check_curve_segment_children` stays
+            // silent about its children, and `report` below reports the discriminator itself
+            // (`layout-10401`/`layout-10402`).
             let property = SbmlProperty::<XsiType>::new(element, "xsi:type", NS_LAYOUT, NS_LAYOUT);
             let xsi_type = XmlProperty::get_checked(&property).ok().flatten();
             if xsi_type == Some(XsiType::CubicBezier) {
                 return walk(View::CubicBezier, element, root, issues, check);
             }
-            check_line_segment_children(element, issues);
+            check_curve_segment_children(element, issues);
             report(element, issues);
             if let Some(start) = find_sbml_child(element, "start", NS_LAYOUT) {
                 walk(View::Leaf, &start, root, issues, check)?;
@@ -749,7 +751,7 @@ fn walk(
         View::CubicBezier => {
             check.tick()?;
             report(element, issues);
-            check_cubic_bezier_children(element, issues);
+            check_curve_segment_children(element, issues);
             for name in ["basePoint1", "basePoint2", "start", "end"] {
                 if let Some(point) = find_sbml_child(element, name, NS_LAYOUT) {
                     walk(View::Leaf, &point, root, issues, check)?;
