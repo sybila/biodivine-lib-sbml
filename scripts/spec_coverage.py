@@ -464,8 +464,8 @@ def test_code_files(crate: Path) -> set[Path]:
 
 # The files under `src/` whose rule ids are *names* and not checks: the rule table registers an id,
 # the table of published versions records which rules a version's appendix withdraws, and the
-# recommended profile's exclusion constant names the ids a run leaves out (most of them rules the
-# crate does not check yet, and the constant states the intent for all of them in one place). A rule
+# recommended profile's exclusion constant names the ids a run leaves out (all seven of them are
+# checked, and the constant states the intent for all of them in one place). A rule
 # that occurs only in one of them is a rule this crate does not check, so counting the occurrence
 # would report it as `partial` - see `load_source_rules`.
 NAME_ONLY_TABLES = frozenset({"rules.rs", "packages.rs", "profile.rs"})
