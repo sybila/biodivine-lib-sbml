@@ -101,21 +101,6 @@ pub struct QualifierStatement {
     pub resources: Vec<String>,
 }
 
-impl QualifierStatement {
-    /// A statement of `qualifier` in the namespace `namespace` (its URL) holding `resources`.
-    pub fn new(
-        namespace: impl Into<String>,
-        qualifier: impl Into<String>,
-        resources: Vec<String>,
-    ) -> Self {
-        QualifierStatement {
-            namespace: namespace.into(),
-            qualifier: qualifier.into(),
-            resources,
-        }
-    }
-}
-
 /// The `(prefix, url)` pair this crate writes with for a qualifier namespace URL, for the
 /// vocabularies an MIRIAM annotation uses: the BioModels biology qualifiers (`bqbiol:`),
 /// the BioModels model qualifiers (`bqmodel:`) and Dublin Core (`dc:`).
@@ -189,8 +174,9 @@ impl std::error::Error for AnnotationError {}
 /// of its `rdf:li` entries (in an `rdf:Bag`, `rdf:Seq` or `rdf:Alt`, or directly under the
 /// qualifier), and a qualifier element carrying its own `rdf:resource` contributes that
 /// one value. Repeated qualifier elements of one pair merge into one statement, in
-/// document order. An object with no `<annotation>`, or with no `rdf:Description` for
-/// it, has no statements.
+/// document order. A qualifier element holding no resource is not a statement and
+/// is not reported. An object with no `<annotation>`, or with no `rdf:Description`
+/// for it, has no statements.
 pub fn qualifier_statements(element: &XmlElement) -> Vec<QualifierStatement> {
     let metaid = metaid_of(element);
     let mut statements: Vec<QualifierStatement> = Vec::new();
@@ -204,12 +190,22 @@ pub fn qualifier_statements(element: &XmlElement) -> Vec<QualifierStatement> {
             let namespace = qualifier.namespace_url();
             let local = qualifier.tag_name();
             let resources = qualifier_resources(&qualifier);
+            // A qualifier holding no resource names nothing: it is not a statement,
+            // and reporting it would list a statement with no resources, which the
+            // pruning on remove never leaves behind.
+            if resources.is_empty() {
+                continue;
+            }
             match statements
                 .iter_mut()
                 .find(|it| it.namespace == namespace && it.qualifier == local)
             {
                 Some(statement) => statement.resources.extend(resources),
-                None => statements.push(QualifierStatement::new(namespace, local, resources)),
+                None => statements.push(QualifierStatement {
+                    namespace,
+                    qualifier: local,
+                    resources,
+                }),
             }
         }
     }
@@ -688,6 +684,10 @@ fn remove_from_element(
             .into_iter()
             .filter(|it| it.namespace_url() == namespace_url && it.tag_name() == qualifier)
             .collect();
+        // Pruning is per description: only a description this call actually removed
+        // from may be pruned, so a pre-existing empty description elsewhere in the
+        // annotation is left alone.
+        let mut touched = false;
         for qualifier_element in &matching {
             let removed = match resource {
                 Some(resource) => remove_resource(qualifier_element, resource),
@@ -698,12 +698,13 @@ fn remove_from_element(
             };
             if removed {
                 changed = true;
+                touched = true;
                 if resource.is_some() && is_qualifier_empty(qualifier_element) {
                     qualifier_element.element().detach();
                 }
             }
         }
-        if changed {
+        if touched {
             prune_empty_description(&description);
         }
     }
@@ -1546,5 +1547,85 @@ mod tests {
             identifiers_org_url("http://purl.obolibrary.org/obo/_15393"),
             None
         );
+    }
+
+    /// A qualifier element holding no resource is not a statement: an empty
+    /// `<bqbiol:is/>` is not reported, next to a real statement.
+    #[test]
+    fn an_empty_qualifier_is_not_reported() {
+        let document = Sbml::read_str(
+            r##"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfSpecies>
+      <species id="s" compartment="c" initialAmount="1" metaid="meta_s"
+               hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true">
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                   xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#meta_s">
+              <bqbiol:is/>
+              <bqbiol:isDescribedBy>
+                <rdf:Bag>
+                  <rdf:li rdf:resource="urn:miriam:pubmed:19233211"/>
+                </rdf:Bag>
+              </bqbiol:isDescribedBy>
+            </rdf:Description>
+          </rdf:RDF>
+        </annotation>
+      </species>
+    </listOfSpecies>
+  </model>
+</sbml>"##,
+        )
+        .expect("the test document is well-formed XML");
+        let statements = qualifier_statements(species(&document).xml_element());
+        assert_eq!(statements.len(), 1);
+        assert_eq!(statements[0].qualifier, "isDescribedBy");
+    }
+
+    /// Pruning is per description: removing a resource from one description
+    /// prunes that description when it empties, but a pre-existing empty
+    /// description of the same object that the removal did not touch stays.
+    #[test]
+    fn remove_prunes_only_the_description_it_touched() {
+        let document = Sbml::read_str(
+            r##"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfSpecies>
+      <species id="s" compartment="c" initialAmount="1" metaid="meta_s"
+               hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true">
+        <annotation>
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                   xmlns:bqbiol="http://biomodels.net/biology-qualifiers/">
+            <rdf:Description rdf:about="#meta_s">
+              <bqbiol:is>
+                <rdf:Bag>
+                  <rdf:li rdf:resource="urn:miriam:chebi:CHEBI:15393"/>
+                </rdf:Bag>
+              </bqbiol:is>
+            </rdf:Description>
+            <rdf:Description rdf:about="#meta_s"/>
+          </rdf:RDF>
+        </annotation>
+      </species>
+    </listOfSpecies>
+  </model>
+</sbml>"##,
+        )
+        .expect("the test document is well-formed XML");
+        let species = species(&document);
+        assert!(remove_qualifier_statement(
+            species.xml_element(),
+            URL_BQBIOL,
+            "is",
+            "urn:miriam:chebi:CHEBI:15393"
+        ));
+        let xml = document.to_xml_string().expect("the document serializes");
+        assert_eq!(
+            xml.matches("<rdf:Description").count(),
+            1,
+            "the touched description is pruned, the untouched empty one stays: {xml}"
+        );
+        assert!(species.annotation().is_set());
     }
 }

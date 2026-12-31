@@ -1343,7 +1343,7 @@ for _path, _name, _members in (
     ("references::table::ReferenceEntry", "ReferenceEntry", ("class", "class_package", "attribute", "attribute_package", "targets", "target_package", "kind", "rewritten", "basis")),
     ("references::table::ReferenceKind", "ReferenceKind", ("SId", "MetaId", "UnitSId")),
     ("references::table::ReferenceBasis", "ReferenceBasis", ("Checked", "SpecRule", "SpecRequirement")),
-    ("annotations::QualifierStatement", "QualifierStatement", ("namespace", "qualifier", "resources", "new")),
+    ("annotations::QualifierStatement", "QualifierStatement", ("namespace", "qualifier", "resources")),
 ):
     EDITING_NAMES[_path] = _name
     for _member in _members:
