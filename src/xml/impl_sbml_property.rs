@@ -479,6 +479,29 @@ mod tests {
         let _ = compartment.id().get();
     }
 
+    /// A required property whose value does not parse panics with the conversion error,
+    /// not with a missing-or-malformed message: only the identifier types that read a
+    /// malformed value as absent reach that distinction.
+    #[test]
+    #[should_panic(expected = "Invalid value for attribute `constant`")]
+    fn a_required_property_with_an_unparsable_value_panics_with_the_error() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model>
+               <listOfCompartments><compartment id="c" constant="yes"/></listOfCompartments>
+               </model></sbml>"#,
+        )
+        .unwrap();
+        let compartment = document
+            .model()
+            .get()
+            .unwrap()
+            .compartments()
+            .get()
+            .unwrap()
+            .get(0);
+        let _ = compartment.constant().get();
+    }
+
     /// A required property of an attribute that Level 2 makes optional answers with the default of
     /// the specification, so reading a valid document does not panic.
     #[test]
