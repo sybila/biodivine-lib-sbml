@@ -28,8 +28,8 @@
 //!
 //! The facts are read, not hand-written: the identity and the subtype relation from
 //! the public type registry, the enumeration values from each enumeration's `ALL`
-//! constant, and the member package from the `NS_*` constant the accessor body
-//! writes. A fact the generator cannot read fails the run.
+//! constant, and the member package and namespace from the `NS_*` constant the
+//! accessor body writes. A fact the generator cannot read fails the run.
 //!
 //! The reference attributes are marked at run time from the library's own reference
 //! table (the `references` module, workbench spec section 6.2, task A4): every
