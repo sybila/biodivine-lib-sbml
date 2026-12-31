@@ -22,18 +22,18 @@ type Reference = (
     Option<&'static str>,
     String,
 );
-// `namespace` comes last, after the fields the tuple carried before it: appending it
-// keeps every existing position of the tuple, so a consumer indexing the first six
-// fields reads the same values as before. (The Rust `RenameSite` keeps `namespace`
-// next to `attribute`, matching `ReferenceSite`; only this wire tuple appends it.)
+// `namespace` sits next to `attribute`, as in the Rust `RenameSite` and in the
+// `Reference` tuple above: the attribute's name and its namespace belong together.
+// The library is new enough that this one-time positional shift of the later
+// fields is the price of keeping the two site tuples shaped the same way.
 type Renamed = (
     PyElement,
+    Option<String>,
     Option<String>,
     &'static str,
     String,
     String,
     bool,
-    Option<String>,
 );
 type RenameFailure = (&'static str, String, String);
 type RenameResult = (Vec<Renamed>, Option<RenameFailure>);
@@ -134,11 +134,11 @@ fn rename_site(site: RenameSite) -> Renamed {
     (
         site.element.element().clone().into(),
         site.attribute,
+        site.namespace,
         kind,
         site.old,
         site.new,
         site.rewritten,
-        site.namespace,
     )
 }
 
