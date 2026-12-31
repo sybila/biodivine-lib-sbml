@@ -952,12 +952,29 @@ pub(crate) trait SbmlUtils: SBase {
     /// Free-form payload is outside the search. Package identifiers may be qualified, while
     /// core identifiers and `metaid` are unqualified.
     fn find_element_by_attribute(&self, attribute: &str, value: &str) -> Option<XmlElement> {
+        self.find_elements_by_attribute(attribute, value)
+            .into_iter()
+            .next()
+    }
+
+    /// Find every SBML descendant whose attribute `attribute` holds `value`, in document order.
+    ///
+    /// The plural form of [`SbmlUtils::find_element_by_attribute`]: the acceptance of an
+    /// attribute is the same, but every match is returned, because a value may be carried by
+    /// objects of different classes and a caller that resolves by class has to see the whole
+    /// list. The validation walk resolves through the per-call model index instead
+    /// ([`crate::validation::ModelIndex::elements_by_attribute`]); this scan is the fallback
+    /// for an element with no enclosing model.
+    fn find_elements_by_attribute(&self, attribute: &str, value: &str) -> Vec<XmlElement> {
         use crate::constants::namespaces::is_well_formed_sbml_namespace;
 
-        let root = XmlElement::new(self.xml_element().document().root()?);
-        root.recursive_child_elements_outside_payload()
+        let Some(root) = self.xml_element().document().root() else {
+            return Vec::new();
+        };
+        XmlElement::new(root)
+            .recursive_child_elements_outside_payload()
             .into_iter()
-            .find(|child| {
+            .filter(|child| {
                 is_well_formed_sbml_namespace(&child.namespace_url())
                     && child
                         .element()
@@ -974,6 +991,7 @@ pub(crate) trait SbmlUtils: SBase {
                                 }
                         })
             })
+            .collect()
     }
 }
 
