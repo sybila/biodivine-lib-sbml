@@ -82,7 +82,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
-use crate::constants::namespaces::is_core_namespace;
+use crate::constants::namespaces::{is_core_namespace, is_well_formed_sbml_namespace};
 use crate::core::{BaseUnit, Model, SBase};
 use crate::xml::{OptionalXmlChild, XmlElement, XmlWrapper};
 
@@ -186,6 +186,24 @@ pub(crate) struct ModelIndex {
     /// set rules 10222 and 20806 read for every formula and initial assignment of the model
     /// ([`zero_dimensional_compartment_ids`](crate::core::validation::zero_dimensional_compartment_ids)).
     zero_dimensional_compartments: BTreeSet<String>,
+    /// Every element of the model, by the local name and value of each of its attributes, in
+    /// document order.
+    ///
+    /// This is the index [`crate::validation::check_reference`] resolves through: a reference
+    /// names an element by an attribute value, and the value alone does not decide the question,
+    /// because two objects of different classes may carry the same `id` (rule `10301` reports
+    /// the duplicate, but the reference still has a rightful target of the class the rule
+    /// expects).
+    /// The caller therefore reads the whole list for a value and picks the first element of a
+    /// permitted class, instead of taking the first element with the value and testing it.
+    /// Unlike the identifier sets above, the map holds the model element itself as well as its
+    /// descendants, because a `metaidRef` may name the model; the descendants are the ones
+    /// outside free-form payload, and an element in a namespace that is not a well-formed SBML
+    /// namespace is not registered, exactly as the document scan the index replaces read them.
+    /// The attribute-namespace acceptance is the scan's too: an unqualified attribute always
+    /// counts, a namespaced one counts when its namespace is a well-formed SBML namespace,
+    /// except `metaid`, which counts only unqualified.
+    elements_by_attribute: BTreeMap<(String, String), Vec<XmlElement>>,
 }
 
 impl ModelIndex {
@@ -222,11 +240,16 @@ impl ModelIndex {
                 crate::core::validation::zero_dimensional_compartment_ids(&Model::from(
                     model.clone(),
                 )),
+            elements_by_attribute: BTreeMap::new(),
         };
+        // The attribute index holds the model element itself as well as its descendants (see the
+        // field's documentation); the identifier sets below start below it.
+        register_attribute_index(&mut result.elements_by_attribute, model);
         // The walk leaves out the content of an `annotation` or a `notes`: a `parameter` written
         // there is payload, not a parameter of the model, and registering it would let it satisfy
         // (or shadow) a reference in the model proper.
         for element in model.recursive_child_elements_outside_payload() {
+            register_attribute_index(&mut result.elements_by_attribute, &element);
             let mut core_id = None;
             let mut package_id = None;
             for (key, value) in element.attributes() {
@@ -291,7 +314,21 @@ impl ModelIndex {
             parameters: BTreeMap::new(),
             objects: BTreeMap::new(),
             zero_dimensional_compartments: BTreeSet::new(),
+            elements_by_attribute: BTreeMap::new(),
         }
+    }
+
+    /// The elements of the model that carry an attribute with local name `attribute` and value
+    /// `value`, in document order, or an empty slice when no element does.
+    ///
+    /// The list is every such element, not the first: a reference is resolved against the whole
+    /// list, so an element of a permitted class behind an element of another class with the
+    /// same value still resolves (see the field's documentation).
+    pub(crate) fn elements_by_attribute(&self, attribute: &str, value: &str) -> &[XmlElement] {
+        self.elements_by_attribute
+            .get(&(attribute.to_string(), value.to_string()))
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     /// The identifiers of the model's compartments whose written `spatialDimensions` is 0.
@@ -411,6 +448,43 @@ fn constant_attribute(element: &XmlElement) -> Option<bool> {
                 .then(|| value.as_str().to_string())
         })
         .map(|it| matches!(it.as_str(), "true" | "1"))
+}
+
+/// Register `element` in the attribute index under every attribute it carries.
+///
+/// The acceptance of an attribute is the one the document scan in
+/// `SbmlUtils::find_element_by_attribute` applied: the element's namespace must be a
+/// well-formed SBML namespace, an unqualified attribute always counts, a namespaced one
+/// counts when its namespace is a well-formed SBML namespace, and `metaid` counts only
+/// unqualified. An element that carries the same local name and value under two namespaces
+/// is registered once for that pair: the scan matched it once, and the index must not make
+/// the caller see it twice.
+fn register_attribute_index(
+    index: &mut BTreeMap<(String, String), Vec<XmlElement>>,
+    element: &XmlElement,
+) {
+    if !is_well_formed_sbml_namespace(&element.namespace_url()) {
+        return;
+    }
+    let mut seen: Vec<(String, String)> = Vec::new();
+    for (key, value) in element.attributes() {
+        let attribute = key.local_name_str().to_string();
+        let accepted = match key.namespace() {
+            None => true,
+            Some(namespace) => {
+                attribute != "metaid" && is_well_formed_sbml_namespace(namespace.uri())
+            }
+        };
+        if !accepted {
+            continue;
+        }
+        let pair = (attribute, value.as_str().to_string());
+        if seen.contains(&pair) {
+            continue;
+        }
+        seen.push(pair.clone());
+        index.entry(pair).or_default().push(element.clone());
+    }
 }
 
 /// Register one object of the model in the object map, by the identifier its element carries.
@@ -683,6 +757,41 @@ mod tests {
         let index = index_of(&document("<listOfParameters/>"));
         assert!(!index.contains_core_id("the_model"));
         assert!(!index.contains_sid("the_model"));
+    }
+
+    /// The attribute index holds every carrier of a value, in document order, so a reference
+    /// can pick the carrier of the class it expects behind an earlier carrier of another
+    /// class; it holds the model element itself, which the identifier sets do not, and it
+    /// answers `metaid` lookups the same way.
+    #[test]
+    fn the_attribute_index_holds_every_carrier_in_document_order() {
+        let index = index_of(&document(
+            r#"<listOfParameters>
+                 <parameter id="dup" metaid="meta-dup" constant="true"/>
+               </listOfParameters>
+               <listOfCompartments>
+                 <compartment id="dup" size="1" constant="true"/>
+               </listOfCompartments>"#,
+        ));
+        let tags: Vec<String> = index
+            .elements_by_attribute("id", "dup")
+            .iter()
+            .map(|element| element.tag_name())
+            .collect();
+        assert_eq!(tags, ["parameter", "compartment"]);
+        assert_eq!(
+            index
+                .elements_by_attribute("id", "the_model")
+                .iter()
+                .map(|element| element.tag_name())
+                .collect::<Vec<_>>(),
+            ["model"],
+            "the model element itself is in the attribute index"
+        );
+        let by_metaid = index.elements_by_attribute("metaid", "meta-dup");
+        assert_eq!(by_metaid.len(), 1);
+        assert_eq!(by_metaid[0].tag_name(), "parameter");
+        assert!(index.elements_by_attribute("id", "no_such_id").is_empty());
     }
 
     /// Only the model's core-namespace parameters are in the parameter map: a `localParameter`

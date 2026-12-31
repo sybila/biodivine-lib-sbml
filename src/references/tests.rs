@@ -1099,6 +1099,46 @@ fn the_qual_reference_rules_fire_and_keep() {
     assert_rules_silent(&kept, &["qual-20308", "qual-20508", "qual-20607"]);
 }
 
+/// Issue #103: a `<parameter>` carrying the same `id` as a `<qualitativeSpecies>`, earlier in
+/// document order, must not shadow the species for `qual-20508`/`qual-20607`. The duplicate
+/// itself is still reported (`qual-10301`); only the reference reports disappear.
+#[test]
+fn the_qual_reference_rules_resolve_past_a_duplicate_id_of_another_class() {
+    let document = format!(
+        r#"<sbml {CORE_NS} xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1"
+               level="3" version="2" qual:required="true">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true"/>
+               </listOfCompartments>
+               <listOfParameters>
+                 <parameter id="qs" value="1" constant="true"/>
+               </listOfParameters>
+               <qual:listOfQualitativeSpecies>
+                 <qual:qualitativeSpecies qual:id="qs" qual:compartment="c"
+                                          qual:initialLevel="0" qual:constant="false"/>
+               </qual:listOfQualitativeSpecies>
+               <qual:listOfTransitions>
+                 <qual:transition>
+                   <qual:listOfInputs>
+                     <qual:input qual:qualitativeSpecies="qs" qual:transitionEffect="none"/>
+                   </qual:listOfInputs>
+                   <qual:listOfOutputs>
+                     <qual:output qual:qualitativeSpecies="qs"
+                                  qual:transitionEffect="assignmentLevel" qual:outputLevel="1"/>
+                   </qual:listOfOutputs>
+                   <qual:listOfFunctionTerms>
+                     <qual:defaultTerm qual:resultLevel="1"/>
+                   </qual:listOfFunctionTerms>
+                 </qual:transition>
+               </qual:listOfTransitions>
+             </model>
+           </sbml>"#
+    );
+    assert_rules_silent(&document, &["qual-20308", "qual-20508", "qual-20607"]);
+    assert_rules_fire(&document, &["qual-10301"]);
+}
+
 /// The Layout family: the ten `SIdRef` attributes of the glyphs and the seven per-class
 /// `metaidRef` rules.
 #[test]

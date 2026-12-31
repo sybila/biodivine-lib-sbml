@@ -7621,7 +7621,6 @@
       1 layout-10301/layout-10301-fail-01-01-sev2-l3v1.xml|layout-10301|Error
       1 layout-10301/layout-10301-fail-01-02-sev2-l3v1.xml|layout-10301|Error
       1 layout-10301/layout-10301-fail-01-03-sev2-l3v1.xml|layout-10301|Error
-      1 layout-10301/layout-10301-fail-01-03-sev2-l3v1.xml|layout-21011|Error
       1 layout-10301/layout-10301-fail-01-04-sev2-l3v1.xml|layout-10301|Error
       1 layout-10301/layout-10301-fail-01-04-sev2-l3v1.xml|layout-20911|Error
       1 layout-10301/layout-10301-fail-01-04-sev2-l3v1.xml|layout-21011|Error
@@ -8391,8 +8390,6 @@
       2 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|20518|Warning
       1 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|20702|Warning
       1 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|qual-10301|Error
-      3 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|qual-20508|Error
-      1 qual-10301/qual-10301-fail-01-03-sev2-l3v1.xml|qual-20607|Error
       2 qual-10301/qual-10301-fail-01-04-sev2-l3v1.xml|20518|Warning
       1 qual-10301/qual-10301-fail-01-04-sev2-l3v1.xml|qual-10301|Error
       2 qual-20101/qual-20101-fail-01-01-sev2-l3v1.xml|20518|Warning
