@@ -1511,7 +1511,9 @@ mod tests {
     /// The `AnnotationError` display names the refusal, for the three variants.
     #[test]
     fn annotation_errors_display_their_refusal() {
-        assert!(AnnotationError::EmptyResource.to_string().contains("non-empty"));
+        assert!(AnnotationError::EmptyResource
+            .to_string()
+            .contains("non-empty"));
         assert!(AnnotationError::InvalidNamespace {
             namespace: ("bad prefix", URL_BQBIOL),
             message: "not an NCName".to_string(),
