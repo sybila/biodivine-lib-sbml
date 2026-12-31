@@ -144,9 +144,11 @@ The identifier checks of the library's `references::identifiers` module sit besi
 them: the module-level syntax predicates `isSid`, `isUnitSid`, `isXmlId`, `isSboTerm`
 and `isKnownSboTerm` (plain functions over strings, no document needed), and the
 `SbmlDocument` free checks `isSidFree`, `isUnitSidFree` and `isMetaidFree` with the
-suggestions `suggestFreeSid` and `suggestFreeUnitSid` — each with an `*In` scoped
-variant for a model definition. The free checks keep the `SId`, unit and `metaid`
-spaces apart the way the rename does (a unit definition, a local parameter or a
+suggestions `suggestFreeSid` and `suggestFreeUnitSid`. The `SId` and unit checks and
+suggestions each have an `*In` scoped variant for a model definition; `isMetaidFree`
+has none, because a `metaid` is document-wide (as with `renameMetaid`). The free
+checks keep the `SId`, unit and `metaid` spaces apart the way the rename does (a unit
+definition, a local parameter or a
 `comp` port does not make an `SId` taken; a predefined unit name is taken as a unit
 identifier without a declaration), and a syntactically invalid value is never free.
 
