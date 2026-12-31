@@ -2675,3 +2675,43 @@ fn the_free_check_agrees_with_the_rename_taken_check() {
     rename_sid(&model, "c", suggested.as_str()).expect("a free suggestion renames through");
     assert!(!is_sid_free(&model, suggested.as_str()));
 }
+
+/// A package identifier counts as taken in the `SId` space: the attribute's local name `id`
+/// puts it there, whatever prefix writes it, so a `groups:id` and an `fbc:id` are taken
+/// exactly like a core `id`, and a suggestion does not propose either.
+#[test]
+fn a_package_prefixed_id_is_taken_in_the_sid_space() {
+    let document = Sbml::read_str(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"
+      xmlns:groups="http://www.sbml.org/sbml/level3/version1/groups/version1" groups:required="false"
+      xmlns:fbc="http://www.sbml.org/sbml/level3/version2/fbc/version2" fbc:required="false">
+  <model id="m">
+    <listOfParameters>
+      <parameter groups:id="by_package" groups:kind="partOf" constant="true"/>
+    </listOfParameters>
+    <fbc:listOfGeneProducts>
+      <fbc:geneProduct fbc:id="gene_1" fbc:label="gene 1"/>
+    </fbc:listOfGeneProducts>
+  </model>
+</sbml>"#,
+    )
+    .expect("reads");
+    let model = model_of(&document);
+    assert!(
+        !is_sid_free(&model, "by_package"),
+        "a `groups:id` is in the SId namespace"
+    );
+    assert!(
+        !is_sid_free(&model, "gene_1"),
+        "an `fbc:id` is in the SId namespace"
+    );
+    assert_eq!(suggest_free_sid(&model, "gene_1").as_str(), "gene_1_2");
+    assert_eq!(
+        rename_sid(&model, "m", "gene_1").unwrap_err(),
+        RenameError::AlreadyTaken {
+            value: "gene_1".to_string()
+        },
+        "the rename reads the same taken set"
+    );
+}

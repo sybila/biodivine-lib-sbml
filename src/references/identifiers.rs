@@ -14,7 +14,11 @@
 //! them apart exactly as the rename does:
 //!
 //!  * the **`SId` space** (rule `10301`): every `id` of the model's own elements, in any
-//!    namespace, except the two kinds below;
+//!    namespace, except the two kinds below. That includes the package identifiers written
+//!    in a package namespace — `fbc:id`, `layout:id`, `groups:id`, `qual:id`, `comp:id` and
+//!    any other package's `package:id` declaring an object of the model — because it is the
+//!    attribute's local name `id` that puts a value in the `SId` namespace, whatever prefix
+//!    writes it;
 //!  * the **unit space** (rules `10302` and `10311`): the `id` of a `<unitDefinition>`. A
 //!    species and a unit definition may share a value, so a unit identifier does not make an
 //!    `SId` taken and an `SId` does not make a unit identifier taken. A predefined unit name
@@ -32,12 +36,20 @@
 //! `10307`), so [`is_metaid_free`] reads every `metaid` of the document the model belongs to,
 //! model definitions included, the way [`rename_metaid`](super::rename_metaid) does.
 //!
+//! The taken sets themselves are built once by the shared helpers `taken_in` and
+//! `taken_metaids`, which the free checks, the suggestions and both renames all read: a
+//! suggestion computes its set before the candidate loop instead of walking the document
+//! per candidate, and "free" and "a rename would accept it" agree by construction, because
+//! both ask the same set.
+//!
 //! # Syntax is checked first
 //!
 //! A value that is not syntactically valid for its type is never free: there is no sense in
 //! reporting a malformed name as available, and an editor that gates on the free check alone
 //! then cannot write a value the validator would reject. The syntax predicates below are the
 //! same checks, so a caller that wants the two answers separately calls both.
+
+use std::collections::BTreeSet;
 
 use crate::constants::namespaces::is_core_namespace;
 use crate::core::reference::has_own_identifier_space;
@@ -185,7 +197,7 @@ pub fn is_known_sbo_term(value: &str) -> bool {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn is_sid_free(model: &Model, sid: &str) -> bool {
-    is_sid(sid) && !is_taken_in(model, Space::SId, sid)
+    is_sid(sid) && !taken_in(model, Space::SId).contains(sid)
 }
 
 /// Whether `unit_sid` is free in `model`: syntactically valid, not a predefined unit name,
@@ -219,7 +231,7 @@ pub fn is_sid_free(model: &Model, sid: &str) -> bool {
 pub fn is_unit_sid_free(model: &Model, unit_sid: &str) -> bool {
     is_unit_sid(unit_sid)
         && BaseUnit::try_from(unit_sid).is_err()
-        && !is_taken_in(model, Space::Unit, unit_sid)
+        && !taken_in(model, Space::Unit).contains(unit_sid)
 }
 
 /// Whether `metaid` is free in the document `model` belongs to: syntactically valid, and not
@@ -246,12 +258,7 @@ pub fn is_unit_sid_free(model: &Model, unit_sid: &str) -> bool {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn is_metaid_free(model: &Model, metaid: &str) -> bool {
-    if !is_xml_id(metaid) {
-        return false;
-    }
-    !walk_document(model)
-        .iter()
-        .any(|walked| has_attribute_value(&walked.element, "metaid", metaid))
+    is_xml_id(metaid) && !taken_metaids(model).contains(metaid)
 }
 
 /// Proposes a free `SId` derived from `base`, for duplicating an object: the base itself when
@@ -322,11 +329,17 @@ pub fn suggest_free_unit_sid(model: &Model, base: &str) -> SId {
 /// always reaches a free name.
 fn suggest_free(model: &Model, base: &str, space: Space) -> SId {
     let base = sanitise_sid(base);
-    let is_free = |candidate: &str| match space {
-        Space::SId => is_sid_free(model, candidate),
-        Space::Unit => is_unit_sid_free(model, candidate),
-        // A suggestion is only ever made in a model-wide space.
-        Space::Own => unreachable!("no suggestion is made in a space of its own"),
+    // The taken set is built once, before the candidate loop: a suggestion for a name taken
+    // a thousand times over would otherwise walk the document a thousand times.
+    let taken = taken_in(model, space);
+    let is_free = |candidate: &str| {
+        let syntax = match space {
+            Space::SId => is_sid(candidate),
+            Space::Unit => is_unit_sid(candidate) && BaseUnit::try_from(candidate).is_err(),
+            // A suggestion is only ever made in a model-wide space.
+            Space::Own => unreachable!("no suggestion is made in a space of its own"),
+        };
+        syntax && !taken.contains(candidate)
     };
     if is_free(&base) {
         return SId::try_from(base.as_str())
@@ -343,26 +356,46 @@ fn suggest_free(model: &Model, base: &str, space: Space) -> SId {
     }
 }
 
-/// Whether `value` is the value of an attribute with the local name `local` on `element`,
-/// whatever namespace the attribute is written in.
-fn has_attribute_value(element: &XmlElement, local: &str, value: &str) -> bool {
+/// The values of every attribute with the local name `local` on `element`, whatever
+/// namespace the attribute is written in (every such attribute, not just the first: an
+/// element carrying both a core `id` and a package `id` declares both values).
+fn attribute_values(element: &XmlElement, local: &str) -> Vec<String> {
     element
         .attributes()
         .into_iter()
-        .any(|(name, text)| name.local_name_str() == local && text.as_str() == value)
+        .filter(|(name, _)| name.local_name_str() == local)
+        .map(|(_, text)| text.as_str().to_string())
+        .collect()
 }
 
-/// Whether `value` is taken in `space` of `model`: some element of the model's own subtree
-/// declares it as its `id` in that space. The walk is the rename's, so a nested model
-/// definition's identifiers never count for the enclosing model.
-fn is_taken_in(model: &Model, space: Space, value: &str) -> bool {
+/// The identifiers taken in `space` of `model`: the values of the `id` attributes of the
+/// model's own elements whose identifier space is `space`.
+///
+/// The one taken-set builder the free checks, the suggestions and
+/// [`rename_sid`](super::rename_sid) share, so "free" and "a rename would accept it" agree
+/// by construction. The walk is the rename's, so a nested model definition's identifiers
+/// never count for the enclosing model. (A predefined unit name is not in the unit set: it
+/// is reserved without a declaration, and the unit checks and the rename state that
+/// separately.)
+pub(crate) fn taken_in(model: &Model, space: Space) -> BTreeSet<String> {
     walk_document(model)
         .iter()
-        .filter(|walked| walked.in_model)
-        .any(|walked| {
-            identifier_space(&walked.element) == space
-                && has_attribute_value(&walked.element, "id", value)
-        })
+        .filter(|walked| walked.in_model && identifier_space(&walked.element) == space)
+        .flat_map(|walked| attribute_values(&walked.element, "id"))
+        .collect()
+}
+
+/// The `metaid` values taken in the document `model` belongs to: every `metaid` of every
+/// element of the document, model definitions included.
+///
+/// The one taken-set builder [`is_metaid_free`] and
+/// [`rename_metaid`](super::rename_metaid) share, for the same reason [`taken_in`] is
+/// shared: a `metaid` is unique document-wide, so the set is document-wide too.
+pub(crate) fn taken_metaids(model: &Model) -> BTreeSet<String> {
+    walk_document(model)
+        .iter()
+        .flat_map(|walked| attribute_values(&walked.element, "metaid"))
+        .collect()
 }
 
 /// The identifier space an element's `id` belongs to, for the taken checks and the rename.
