@@ -290,6 +290,31 @@ fn dispatch_answers_with_the_most_specific_type() {
 }
 
 #[test]
+fn a_row_reports_list_items_through_its_list_item_test() {
+    // `matches_list_item` is the list-item half of the identity: a species element is a
+    // list item of `Species` (and of the `FbcSpecies` view over it), in any published
+    // version of the core namespace, while a foreign element is not.
+    let species = object_type("Species").expect("Species is in the registry");
+    assert!(species.matches_list_item(&element("species", NS_SBML_CORE)));
+    assert!(!species.matches_list_item(&element("compartment", NS_SBML_CORE)));
+    let fbc = object_type("FbcSpecies").expect("FbcSpecies is in the registry");
+    assert!(fbc.matches_list_item(&element("species", NS_SBML_CORE)));
+}
+
+#[test]
+fn every_row_depth_is_the_length_of_its_supertype_chain() {
+    for row in object_types() {
+        let mut expected = 0;
+        let mut current = row.supertype();
+        while let Some(name) = current {
+            expected += 1;
+            current = object_type(name).and_then(|it| it.supertype());
+        }
+        assert_eq!(row.depth(), expected, "the depth of {}", row.type_name());
+    }
+}
+
+#[test]
 fn dispatch_reaches_a_type_through_a_package_view_by_cast_not_by_name() {
     // ModelDefinition has its own element name, so it wins over Model; a plain model
     // is a Model, not a ModelDefinition.
