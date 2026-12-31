@@ -795,8 +795,7 @@ pub(crate) mod tests {
             "the crate emits the id but its reports disagree with the suite's expectations on \
              the corpus; the coverage matrix records it as `partial` and VALIDATION.md names \
              the disagreement",
-            "layout-20403 layout-20407 layout-20803 layout-20911 layout-21003 layout-21011 \
-             layout-21503 layout-21603 qual-20310 qual-20508 qual-20607",
+            "layout-20803 layout-20911 layout-21003 layout-21011 qual-20310 qual-20508 qual-20607",
         ),
         (
             ExceptionState::Struck,

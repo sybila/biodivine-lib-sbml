@@ -106,8 +106,8 @@ of every formula the object walk validates, the formula of a function definition
 `ci`s are the lambda rules' document), and the report agrees with the suite's document.
 
 The ids that are emitted but not compared (the `partial` state) are the `layout` ids
-`layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
-the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree
+`layout-20803`, `-20911`, `-21003`, `-21011` and the `qual` ids `qual-20310`, `-20508`,
+`-20607`: each is emitted by a check whose reports disagree
 with the suite's expectations, and the per-id reason is in the exception table and the package's
 module page. `fbc-20509` is the one *incomplete* id: the crate implements it but not completely over
 the corpus, so the file keeps it as a `#` line. Rule *applicability* also follows the document: a
