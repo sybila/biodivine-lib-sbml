@@ -317,13 +317,18 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  `fbc-20206-fail-01-01` (Version 1) and `-01-03` (Version 2) are the two documents that write
     //  the core `id` and expect this rule.
     "listOfObjectives" => &["metaid", "sboTerm", "fbc:activeObjective"],
-    //  `listOfGeneProducts` and `listOfFluxObjectives` (below) keep the macro's row although their
-    //  own rules (`fbc-20212`, `fbc-20509`) refuse the Core `id` and `name` as well: neither rule is
-    //  compared, and `fbc-20509` is *gated* with two corpus expectations it misses
-    //  (`fbc-20509-fail-01-02` and `-01-05`), so tightening the rows would add two reports to a rule
-    //  that is not in the comparison set without making it clean. A class row has no such excuse:
-    //  each of those rules is compared.
-    "listOfGeneProducts" => ALLOWED_SBASE_ATTRIBUTES,
+    //  `listOfGeneProducts` and `listOfFluxObjectives` (below) state the same sentence in one rule
+    //  each - "may have the optional attributes `metaid` and `sboTerm` defined by SBML Level 3 Core.
+    //  No other attributes from the SBML Level 3 Core namespace or the Flux Balance Constraints
+    //  namespace are permitted" (`fbc-20212` and `fbc-20509`) - so the Core `id` and `name` are
+    //  *not* permitted on either and both rows are written out by hand rather than built from
+    //  [`extended_sbase_attributes!`], whose four names include exactly the two the sentences refuse.
+    //  The whitelist check is what reports a Core attribute the sentence refuses (under the
+    //  element's `ATTRIBUTE_RULES` default), and the package half is the row of
+    //  `PACKAGE_ATTRIBUTE_RULES`; `listOfFluxObjectives` reaches the whitelist check in every
+    //  published version through `crate::constraint::validation` (see `FBC_CLASSES` there), because
+    //  the typed walk only reaches it through a modelled-Version-2 `<objective>`.
+    "listOfGeneProducts" => &["metaid", "sboTerm"],
     //  The four classes of the package state their Core half in a rule of its own - "An `Objective`
     //  object may have the optional SBML Level 3 Core attributes `metaid` and `sboTerm`. No other
     //  attributes from the SBML Level 3 Core namespaces are permitted on an `Objective`"
@@ -334,7 +339,7 @@ pub(crate) const ALLOWED_ATTRIBUTES: Map<&str, &[&str]> = phf_map! {
     //  reports a Core attribute the sentence refuses, and the two names the sentence refuses are
     //  exactly the two the macro grants.
     "objective" => &["metaid", "sboTerm", "fbc:id", "fbc:type", "fbc:name"],
-    "listOfFluxObjectives" => ALLOWED_SBASE_ATTRIBUTES,
+    "listOfFluxObjectives" => &["metaid", "sboTerm"],
     //  Rule `fbc-20205`: a `<listOfFluxBounds>` "may have the optional attributes 'metaid' and
     //  'sboTerm' defined by SBML Level 3 Core. No other attributes from the SBML Level 3 Core
     //  namespace or the Flux Balance Constraints namespace are permitted", so the row is written out
@@ -1871,7 +1876,7 @@ pub(crate) struct ElementAttrRule {
     pub(crate) default: Option<&'static str>,
 }
 
-/// The rule of every (element, attribute) attribute problem, 125 rows,
+/// The rule of every (element, attribute) attribute problem, 128 rows,
 /// in the order the former `tag_to_attribute_rule_id` arms stood in. One row per
 /// line, as the rule table of `crate::validation::rules` is: the rows are data,
 /// and rustfmt would expand every row into six lines.
@@ -1927,6 +1932,7 @@ pub(crate) const ATTRIBUTE_RULES: &[ElementAttrRule] = &[
     ElementAttrRule { tag: "delay", exact: &[], prefixes: &[], default: Some("21227") },
     ElementAttrRule { tag: "priority", exact: &[], prefixes: &[], default: Some("21232") },
     ElementAttrRule { tag: "listOfFluxObjectives", exact: &[], prefixes: &[], default: Some("fbc-20509") },
+    ElementAttrRule { tag: "listOfGeneProducts", exact: &[], prefixes: &[], default: Some("fbc-20212") },
     ElementAttrRule { tag: "listOfFluxBounds", exact: &[], prefixes: &[], default: Some("fbc-20205") },
     ElementAttrRule { tag: "listOfObjectives", exact: &[], prefixes: &[], default: Some("fbc-20206") },
     ElementAttrRule { tag: "listOfLayouts", exact: &[], prefixes: &[], default: Some("layout-20204") },
@@ -4092,7 +4098,7 @@ mod tests {
     /// dropped in the move from the `match` arms to the tables is a failure here.
     #[test]
     fn the_rule_table_sizes_are_the_measured_ones() {
-        assert_eq!(ATTRIBUTE_RULES.len(), 127, "attribute-rule rows");
+        assert_eq!(ATTRIBUTE_RULES.len(), 128, "attribute-rule rows");
         assert_eq!(CHILD_RULES.len(), 109, "child-rule rows");
         assert_eq!(REQUIRED_CHILD_RULES.len(), 57, "required-child-rule rows");
         assert_eq!(UNIQUE_CHILD_RULES.len(), 90, "unique-child-rule rows");

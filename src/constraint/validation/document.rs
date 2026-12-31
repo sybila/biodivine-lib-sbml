@@ -539,6 +539,15 @@ const FBC_21205: &str = "fbc-21205";
 /// joined the list when those rules landed: their sentences are the same in every version, and
 /// none of the three has a required attribute in any version, so the requirement half of the walk
 /// has no row to read for them and stays silent.
+///
+/// One *container* is in the list as well: `listOfFluxObjectives` (`fbc-20509`, the same sentence
+/// in every version, no required attribute). The typed walk reaches it only through an
+/// `<objective>` whose namespace is the modelled one - the container is a child slot of the
+/// objective's view - so a Version 1 or Version 3 objective keeps its container out of the walk
+/// altogether, and the package half of the sentence (a row of `PACKAGE_ATTRIBUTE_RULES`) was the
+/// only half that fired there. The other two containers of the package are top-level slots of the
+/// model's walk, which reports a container in every version before filtering its items, so they
+/// need no entry here - adding one would report them twice.
 const FBC_CLASSES: &[&str] = &[
     "objective",
     "fluxObjective",
@@ -547,6 +556,7 @@ const FBC_CLASSES: &[&str] = &[
     "geneProductAssociation",
     "and",
     "or",
+    "listOfFluxObjectives",
 ];
 
 /// The id of the rule [`validate_fbc_elements`] reports for a `<listOfFluxBounds>`: the constructor

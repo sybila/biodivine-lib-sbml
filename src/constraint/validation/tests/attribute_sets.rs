@@ -33,12 +33,12 @@ fn document(version: &str, model_extra: &str, inject: Header) -> String {
                  xmlns:fbc="{version}" fbc:required="false">
              <model id="m" {model_extra}>
                <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
-               <fbc:listOfGeneProducts>
+               <fbc:listOfGeneProducts {list_of_gene_products}>
                  <fbc:geneProduct fbc:id="g" fbc:label="b" {gene_product}/>
                </fbc:listOfGeneProducts>
                <fbc:listOfObjectives fbc:activeObjective="o" {list_of_objectives}>
                  <fbc:objective fbc:id="o" fbc:type="maximize" {objective}>
-                   <fbc:listOfFluxObjectives>
+                   <fbc:listOfFluxObjectives {list_of_flux_objectives}>
                      <fbc:fluxObjective fbc:reaction="r" fbc:coefficient="1" {flux_objective}/>
                    </fbc:listOfFluxObjectives>
                  </fbc:objective>
@@ -54,6 +54,8 @@ fn document(version: &str, model_extra: &str, inject: Header) -> String {
            </sbml>"#,
         core = crate::URL_SBML_CORE,
         gene_product = inject.gene_product,
+        list_of_gene_products = inject.list_of_gene_products,
+        list_of_flux_objectives = inject.list_of_flux_objectives,
         list_of_objectives = inject.list_of_objectives,
         objective = inject.objective,
         flux_objective = inject.flux_objective,
@@ -67,6 +69,8 @@ fn document(version: &str, model_extra: &str, inject: Header) -> String {
 #[derive(Default)]
 struct Header {
     gene_product: &'static str,
+    list_of_gene_products: &'static str,
+    list_of_flux_objectives: &'static str,
     list_of_objectives: &'static str,
     objective: &'static str,
     flux_objective: &'static str,
@@ -308,6 +312,86 @@ fn a_list_of_objectives_permits_no_core_identifier() {
                 reported.contains("fbc-20206"),
                 is_reported,
                 "`{attribute}` on a <listOfObjectives> of {version}: {reported:?}"
+            );
+        }
+    }
+}
+
+/// Rule `fbc-20509` states the attribute set of a `<listOfFluxObjectives>` in one sentence that
+/// names both namespaces: only `metaid` and `sboTerm` of the Core, and no attribute of the Flux
+/// Balance Constraints namespace. Both halves are reported under the one rule, on every published
+/// version of the package - including the Core half on a Version 1 or Version 3 document, where
+/// the typed walk does not reach the container (it hangs below an `<objective>` whose namespace
+/// is the modelled one) and the package's element walk has to ask the question instead. The
+/// corpus's `fbc-20509-fail-01-02` (Version 1) and `-01-05` (Version 3) are the two documents
+/// that write a Core attribute and expect this rule.
+#[test]
+fn a_list_of_flux_objectives_permits_only_metaid_and_sbo_term() {
+    for version in FBC_NAMESPACE_URLS {
+        for attribute in [
+            r#"compartment="c""#,
+            r#"id="l""#,
+            r#"name="l""#,
+            r#"fbc:value="1""#,
+        ] {
+            let header = Header {
+                list_of_flux_objectives: attribute,
+                ..Header::default()
+            };
+            let reported = rules_of(version, r#"fbc:strict="false""#, header);
+            assert_eq!(
+                reported,
+                BTreeSet::from(["fbc-20509".to_string()]),
+                "`{attribute}` on a <listOfFluxObjectives> of {version}: {reported:?}"
+            );
+        }
+        for attribute in [r#"metaid="l""#, r#"sboTerm="SBO:0000001""#] {
+            let header = Header {
+                list_of_flux_objectives: attribute,
+                ..Header::default()
+            };
+            let reported = rules_of(version, r#"fbc:strict="false""#, header);
+            assert!(
+                reported.is_empty(),
+                "`{attribute}` is permitted on a <listOfFluxObjectives> of {version}: {reported:?}"
+            );
+        }
+    }
+}
+
+/// Rule `fbc-20212` states the attribute set of a `<listOfGeneProducts>` in the same one-sentence
+/// shape: only `metaid` and `sboTerm` of the Core, and no attribute of the Flux Balance
+/// Constraints namespace. The Core half is reported under the rule itself, not under the generic
+/// `10102` - the element's `ATTRIBUTE_RULES` row is what names it - on every published version.
+#[test]
+fn a_list_of_gene_products_permits_only_metaid_and_sbo_term() {
+    for version in FBC_NAMESPACE_URLS {
+        for attribute in [
+            r#"compartment="c""#,
+            r#"id="l""#,
+            r#"name="l""#,
+            r#"fbc:value="1""#,
+        ] {
+            let header = Header {
+                list_of_gene_products: attribute,
+                ..Header::default()
+            };
+            let reported = rules_of(version, r#"fbc:strict="false""#, header);
+            assert_eq!(
+                reported,
+                BTreeSet::from(["fbc-20212".to_string()]),
+                "`{attribute}` on a <listOfGeneProducts> of {version}: {reported:?}"
+            );
+        }
+        for attribute in [r#"metaid="l""#, r#"sboTerm="SBO:0000001""#] {
+            let header = Header {
+                list_of_gene_products: attribute,
+                ..Header::default()
+            };
+            let reported = rules_of(version, r#"fbc:strict="false""#, header);
+            assert!(
+                reported.is_empty(),
+                "`{attribute}` is permitted on a <listOfGeneProducts> of {version}: {reported:?}"
             );
         }
     }

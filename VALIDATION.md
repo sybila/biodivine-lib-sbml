@@ -109,8 +109,7 @@ The ids that are emitted but not compared (the `partial` state) are the `layout`
 `layout-20403`, `-20407`, `-20803`, `-20911`, `-21003`, `-21011`, `-21503`, `-21603` and
 the `qual` ids `qual-20310`, `-20508`, `-20607`: each is emitted by a check whose reports disagree
 with the suite's expectations, and the per-id reason is in the exception table and the package's
-module page. `fbc-20509` is the one *incomplete* id: the crate implements it but not completely over
-the corpus, so the file keeps it as a `#` line. Rule *applicability* also follows the document: a
+module page. Rule *applicability* also follows the document: a
 package's value rules are stated once and the document's own version decides whether they apply
 (`crate::constants::packages::is_withdrawn`), so `fbc-20302` is reported for the Version 3 sentence
 `fbc-20304` checks and is not compared for the versions that retired it.
