@@ -57,7 +57,7 @@ stable: `#package-arrays`, `#package-comp`, `#package-distrib`, `#package-dyn`, 
 | [comp](#package-comp) | yes | 101 | 90 | 90 | 0 | 11 | module page |
 | [distrib](#package-distrib) | yes | 52 | 46 | 46 | 1 | 5 | module page |
 | [dyn](#package-dyn) | yes | 50 | 24 | 24 | 0 | 26 | module page |
-| [fbc](#package-fbc) | yes | 109 | 73 | 71 | 0 | 36 | rule table |
+| [fbc](#package-fbc) | yes | 109 | 73 | 72 | 0 | 36 | rule table |
 | [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 | 0 | 0 | 0 | nothing to count |
 | [groups](#package-groups) | yes | 32 | 27 | 27 | 0 | 5 | module page |
 | [layout](#package-layout) | yes | 145 | 140 | 132 | 0 | 5 | rule table |
@@ -261,10 +261,13 @@ The 36 that are not reported are, in decreasing size, the Version 3 rules this c
 (the user-defined constraints, the key-value pairs and the containers and class rules of those two
 constructs), the rules the Version 3 appendix itself retired or moved to a later version's rule
 (`fbc-20202`, `-20203`, and the integer `fbc:charge` rule `fbc-20302` of Version 1 and Version 2),
-the five `xs:string` value rules that no XML text violates, the two namespace rules
-`fbc-10101`/`fbc-10102`, and the two core-attribute halves of the `listOfGeneProducts` and
-`listOfFluxObjectives` containers, whose closest ids (`fbc-20212`, `fbc-20509`) are gated with the
-corpus expectations they miss. [Rule coverage](crate::documentation::rule_coverage)
+the five `xs:string` value rules that no XML text violates, and the two namespace rules
+`fbc-10101`/`fbc-10102`. The two containers that state their attribute set in one sentence each
+(`fbc-20212` for a `listOfGeneProducts`, `fbc-20509` for a `listOfFluxObjectives`) are reported in
+both halves on every published version: the package half by the package-attribute table, the Core
+half by the element tables, which the package's element walk asks of a `listOfFluxObjectives` of a
+Version 1 or Version 3 document, the typed walk reaching it only through a Version 2
+`<objective>`. [Rule coverage](crate::documentation::rule_coverage)
 lists every id. Version 1 is partly typed (`listOfFluxBounds` has no type).
 Read [`crate::constraint`](crate::constraint) next.
 

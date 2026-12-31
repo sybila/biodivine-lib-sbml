@@ -738,9 +738,6 @@ pub(crate) mod tests {
         /// The crate does not check the rule: the package id is a `#` line, not a descriptor, and
         /// the module documentation groups and justifies the gap.
         NotChecked,
-        /// The rule table describes the id and the comparison file keeps it as a `#` line: the
-        /// check exists but is not complete over the corpus (VALIDATION.md names the gap).
-        Incomplete,
         /// The rule table describes the id and the comparison file does not carry it at all: the
         /// check emits it but its reports are not compared (the coverage matrix's `partial`).
         NotCompared,
@@ -776,12 +773,6 @@ pub(crate) mod tests {
              dyn-10102 dyn-10301 dyn-10302 dyn-10303 dyn-10304 dyn-10305 dyn-10306 dyn-10307 \
              dyn-10308 dyn-10309 dyn-10310 dyn-10311 dyn-10312 dyn-10313 dyn-10314 dyn-10315 \
              dyn-10316 dyn-10317 dyn-10318 dyn-20102 dyn-20204 dyn-20502 dyn-20505 dyn-20507",
-        ),
-        (
-            ExceptionState::Incomplete,
-            "the crate implements the rule but not completely over the corpus, so the \
-             comparison file keeps it as a comment with the reason in VALIDATION.md",
-            "fbc-20509",
         ),
         (
             ExceptionState::NotCompared,
@@ -989,11 +980,6 @@ pub(crate) mod tests {
                         !table.contains(id) && commented.contains(id) && !bare.contains(id),
                         "the exception `{id}` ({why}) must be a `#` line of the comparison file \
                          and no rule of the rule table"
-                    ),
-                    ExceptionState::Incomplete => assert!(
-                        table.contains(id) && commented.contains(id) && !bare.contains(id),
-                        "the exception `{id}` ({why}) must be described by the rule table and a \
-                         `#` line of the comparison file"
                     ),
                     ExceptionState::NotCompared => assert!(
                         table.contains(id) && !commented.contains(id) && !bare.contains(id),
