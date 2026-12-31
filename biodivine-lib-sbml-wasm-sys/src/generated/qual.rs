@@ -66,7 +66,7 @@ impl AbstractTerm {
     }
 }
 
-crate::sbml_wasm_inherited!(AbstractTerm, biodivine_lib_sbml::qual::AbstractTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(AbstractTerm, biodivine_lib_sbml::qual::AbstractTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;defaultTerm&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -180,7 +180,7 @@ impl DefaultTerm {
     }
 }
 
-crate::sbml_wasm_inherited!(DefaultTerm, biodivine_lib_sbml::qual::DefaultTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(DefaultTerm, biodivine_lib_sbml::qual::DefaultTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;functionTerm&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -354,7 +354,7 @@ impl FunctionTerm {
     }
 }
 
-crate::sbml_wasm_inherited!(FunctionTerm, biodivine_lib_sbml::qual::FunctionTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(FunctionTerm, biodivine_lib_sbml::qual::FunctionTerm; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;input&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -507,7 +507,7 @@ impl QualInput {
     }
 }
 
-crate::sbml_wasm_inherited!(QualInput, biodivine_lib_sbml::qual::QualInput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(QualInput, biodivine_lib_sbml::qual::QualInput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;output&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -643,7 +643,7 @@ impl QualOutput {
     }
 }
 
-crate::sbml_wasm_inherited!(QualOutput, biodivine_lib_sbml::qual::QualOutput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(QualOutput, biodivine_lib_sbml::qual::QualOutput; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;qualitativeSpecies&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -795,7 +795,7 @@ impl QualitativeSpecies {
     }
 }
 
-crate::sbml_wasm_inherited!(QualitativeSpecies, biodivine_lib_sbml::qual::QualitativeSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(QualitativeSpecies, biodivine_lib_sbml::qual::QualitativeSpecies; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;transition&#62;` element of the Qual (Qualitative Models) package specification.
 #[wasm_bindgen]
@@ -936,7 +936,7 @@ impl Transition {
     }
 }
 
-crate::sbml_wasm_inherited!(Transition, biodivine_lib_sbml::qual::Transition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Transition, biodivine_lib_sbml::qual::Transition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     AbstractTermList,

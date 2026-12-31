@@ -1,5 +1,6 @@
 //! Conversions for the formula and reference APIs. Python wraps these records as public values.
 
+use biodivine_lib_sbml::annotations;
 use biodivine_lib_sbml::comp::ModelDefinition;
 use biodivine_lib_sbml::core::Model;
 use biodivine_lib_sbml::math::infix;
@@ -266,6 +267,40 @@ fn suggest_free_unit_sid(element: &PyElement, base: &str) -> PyResult<String> {
     Ok(references::suggest_free_unit_sid(&model_scope(element)?, base).to_string())
 }
 
+/// The static `(prefix, url)` pair of a known qualifier namespace, for a write.
+///
+/// The library's `Namespace` is a `&'static str` pair, so a Python caller can only
+/// name a namespace the library knows - the same restriction `activate_package`
+/// applies to packages. The known qualifier namespaces are the ones
+/// `annotations::qualifier_namespace` maps: `bqbiol`, `bqmodel` and `dc`. The RDF
+/// namespace is the structure of an annotation, not a qualifier vocabulary, so it
+/// is not one of them.
+pub(crate) fn known_qualifier_namespace(
+    namespace: (String, String),
+) -> PyResult<biodivine_lib_sbml::xml::Namespace> {
+    match (namespace.0.as_str(), namespace.1.as_str()) {
+        ("bqbiol", biodivine_lib_sbml::URL_BQBIOL) => Ok(biodivine_lib_sbml::NS_BQBIOL),
+        ("bqmodel", biodivine_lib_sbml::URL_BQMODEL) => Ok(biodivine_lib_sbml::NS_BQMODEL),
+        ("dc", biodivine_lib_sbml::URL_DUBLIN_CORE) => Ok(biodivine_lib_sbml::NS_DUBLIN_CORE),
+        (prefix, url) => Err(value_err(format!(
+            "unknown qualifier namespace {prefix:?} -> {url:?}"
+        ))),
+    }
+}
+
+/// The `identifiers.org` URL of a resource, or `None` when it is in no mapped form.
+#[pyfunction]
+fn identifiers_org_url(resource: &str) -> Option<String> {
+    annotations::identifiers_org_url(resource)
+}
+
+/// The `(prefix, url)` pair this library writes with for a known qualifier namespace URL.
+#[pyfunction]
+fn qualifier_namespace(namespace_url: &str) -> Option<(String, String)> {
+    annotations::qualifier_namespace(namespace_url)
+        .map(|(prefix, url)| (prefix.to_string(), url.to_string()))
+}
+
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("OPAQUE_MARKER", infix::OPAQUE_MARKER)?;
     module.add(
@@ -292,5 +327,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(is_metaid_free, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_free_sid, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_free_unit_sid, module)?)?;
+    module.add_function(wrap_pyfunction!(identifiers_org_url, module)?)?;
+    module.add_function(wrap_pyfunction!(qualifier_namespace, module)?)?;
     Ok(())
 }

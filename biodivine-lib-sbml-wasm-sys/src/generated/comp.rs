@@ -156,7 +156,7 @@ impl Deletion {
     }
 }
 
-crate::sbml_wasm_inherited!(Deletion, biodivine_lib_sbml::comp::Deletion; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Deletion, biodivine_lib_sbml::comp::Deletion; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;externalModelDefinition&#62;` element of the Comp (Hierarchical Model Composition) package specification: a model definition that lives in another document.
 #[wasm_bindgen]
@@ -320,7 +320,7 @@ impl ExternalModelDefinition {
     }
 }
 
-crate::sbml_wasm_inherited!(ExternalModelDefinition, biodivine_lib_sbml::comp::ExternalModelDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ExternalModelDefinition, biodivine_lib_sbml::comp::ExternalModelDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;modelDefinition&#62;` element of the Comp (Hierarchical Model Composition) package specification: a complete model, defined so that other models can instantiate it.
 #[wasm_bindgen]
@@ -417,7 +417,7 @@ impl ModelDefinition {
     }
 }
 
-crate::sbml_wasm_inherited!(ModelDefinition, biodivine_lib_sbml::comp::ModelDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ModelDefinition, biodivine_lib_sbml::comp::ModelDefinition; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;port&#62;` element of the Comp (Hierarchical Model Composition) package specification: a named interface through which other models interact with a `Submodel`.
 #[wasm_bindgen]
@@ -555,7 +555,7 @@ impl Port {
     }
 }
 
-crate::sbml_wasm_inherited!(Port, biodivine_lib_sbml::comp::Port; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Port, biodivine_lib_sbml::comp::Port; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;replacedBy&#62;` element of the Comp (Hierarchical Model Composition) package specification: a statement that the object holding it is replaced by a component of a submodel.
 #[wasm_bindgen]
@@ -675,7 +675,7 @@ impl ReplacedBy {
     }
 }
 
-crate::sbml_wasm_inherited!(ReplacedBy, biodivine_lib_sbml::comp::ReplacedBy; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ReplacedBy, biodivine_lib_sbml::comp::ReplacedBy; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;replacedElement&#62;` element of the Comp (Hierarchical Model Composition) package specification: a statement that the object holding it replaces a component of a submodel.
 #[wasm_bindgen]
@@ -843,7 +843,7 @@ impl ReplacedElement {
     }
 }
 
-crate::sbml_wasm_inherited!(ReplacedElement, biodivine_lib_sbml::comp::ReplacedElement; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ReplacedElement, biodivine_lib_sbml::comp::ReplacedElement; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;sBaseRef&#62;` element of the Comp (Hierarchical Model Composition) package specification: a reference to a component of a submodel.
 #[wasm_bindgen]
@@ -1016,7 +1016,7 @@ impl SBaseRef {
     }
 }
 
-crate::sbml_wasm_inherited!(SBaseRef, biodivine_lib_sbml::comp::SBaseRef; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(SBaseRef, biodivine_lib_sbml::comp::SBaseRef; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;submodel&#62;` element of the Comp (Hierarchical Model Composition) package specification: the instantiation of a model inside another model.
 #[wasm_bindgen]
@@ -1199,6 +1199,6 @@ impl Submodel {
     }
 }
 
-crate::sbml_wasm_inherited!(Submodel, biodivine_lib_sbml::comp::Submodel; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Submodel, biodivine_lib_sbml::comp::Submodel; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_add_qualifier_statement sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_qualifier_statements sbase_remove_qualifier sbase_remove_qualifier_statement sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(DeletionList, biodivine_lib_sbml::comp::Deletion, Deletion);

@@ -773,6 +773,14 @@ def plan_member(
             return MemberPlan(item, "math-set-infix")
         if name in {"set_notes_from_xhtml", "set_annotation_from_xml"}:
             return MemberPlan(item, "sbase-content-set")
+        if name == "qualifier_statements":
+            return MemberPlan(item, "sbase-qualifier-statements")
+        if name == "add_qualifier_statement":
+            return MemberPlan(item, "sbase-qualifier-add")
+        if name == "remove_qualifier_statement":
+            return MemberPlan(item, "sbase-qualifier-remove-one")
+        if name == "remove_qualifier":
+            return MemberPlan(item, "sbase-qualifier-remove")
         # A trait-provided math accessor (`Rule::math_node`) arrives under `trait-accessor`, not
         # under `math-accessor`; the return shapes are the same, so they are read here too.
         if re.search(r"->\s*Vec<MathNode>", signature):
@@ -1474,6 +1482,54 @@ class WasmGenerator:
                 "}",
             ]
             return lines
+        if plan.kind in {
+            "sbase-qualifier-statements",
+            "sbase-qualifier-add",
+            "sbase-qualifier-remove-one",
+            "sbase-qualifier-remove",
+        }:
+            call = self.call(item)
+            if plan.kind == "sbase-qualifier-statements":
+                return (docs or ["/// The MIRIAM / RDF qualifier statements of this object."]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self) -> Result<js_sys::Array, ValueFailure> {{",
+                    "    let array = js_sys::Array::new();",
+                    f"    for statement in {call} {{",
+                    "        let entry: JsValue = js_sys::Object::new().into();",
+                    "        js_sys::Reflect::set(&entry, &\"namespace\".into(), &JsValue::from_str(&statement.namespace)).ok();",
+                    "        js_sys::Reflect::set(&entry, &\"qualifier\".into(), &JsValue::from_str(&statement.qualifier)).ok();",
+                    "        let resources = js_sys::Array::new();",
+                    "        for resource in &statement.resources {",
+                    "            resources.push(&JsValue::from_str(resource));",
+                    "        }",
+                    "        js_sys::Reflect::set(&entry, &\"resources\".into(), &resources.into()).ok();",
+                    "        array.push(&entry);",
+                    "    }",
+                    "    Ok(array)",
+                    "}",
+                ]
+            if plan.kind == "sbase-qualifier-add":
+                return (docs or ["/// Adds one resource to one qualifier statement of this object."]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self, namespace_url: &str, qualifier: &str, resource: &str) -> Result<(), ValueFailure> {{",
+                    f"    {call[:-1]}, crate::annotations::known_qualifier_namespace(namespace_url)?, qualifier, resource)"
+                    ".map_err(|error| ValueFailure::new(\"\", None, error.to_string()))?;",
+                    "    Ok(())",
+                    "}",
+                ]
+            if plan.kind == "sbase-qualifier-remove-one":
+                return (docs or ["/// Removes one resource from one qualifier statement of this object."]) + [
+                    f"#[wasm_bindgen(js_name = {js})]",
+                    f"pub fn {name}(&self, namespace_url: &str, qualifier: &str, resource: &str) -> Result<bool, ValueFailure> {{",
+                    f"    Ok({call[:-1]}, namespace_url, qualifier, resource))",
+                    "}",
+                ]
+            return (docs or ["/// Removes every resource of one qualifier statement of this object."]) + [
+                f"#[wasm_bindgen(js_name = {js})]",
+                f"pub fn {name}(&self, namespace_url: &str, qualifier: &str) -> Result<bool, ValueFailure> {{",
+                f"    Ok({call[:-1]}, namespace_url, qualifier))",
+                "}",
+            ]
         if plan.kind in {"math-set", "math-set-infix", "math-from-infix", "sbase-content-set"}:
             # The formula and content writers. `call` is the inherent form
             # (`self.this()?.set_math()`) or the trait-qualified form

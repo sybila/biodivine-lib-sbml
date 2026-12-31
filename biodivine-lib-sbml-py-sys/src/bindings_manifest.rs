@@ -175,6 +175,8 @@ const MODULE_NAMES: &[(&str, &str)] = &[
     ("is_metaid_free", "formula and reference editing API"),
     ("suggest_free_sid", "formula and reference editing API"),
     ("suggest_free_unit_sid", "formula and reference editing API"),
+    ("identifiers_org_url", "annotation editing API"),
+    ("qualifier_namespace", "annotation editing API"),
     ("__version__", "the version of the library this crate wraps"),
     (
         "MAX_DOCUMENT_DEPTH",
@@ -226,6 +228,19 @@ const MODULE_NAMES: &[(&str, &str)] = &[
     (
         "NS_ARRAYS",
         "the `(prefix, url)` pair of the arrays namespace",
+    ),
+    ("NS_RDF", "the `(prefix, url)` pair of the RDF namespace"),
+    (
+        "NS_BQBIOL",
+        "the `(prefix, url)` pair of the BioModels biology qualifiers namespace",
+    ),
+    (
+        "NS_BQMODEL",
+        "the `(prefix, url)` pair of the BioModels model qualifiers namespace",
+    ),
+    (
+        "NS_DUBLIN_CORE",
+        "the `(prefix, url)` pair of the Dublin Core namespace",
     ),
     (
         "FBC_NAMESPACE_URLS",
