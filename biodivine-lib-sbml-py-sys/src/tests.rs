@@ -735,11 +735,23 @@ fn the_namespace_constants_are_the_library_values() {
                 biodivine_lib_sbml::URL_HTML,
                 biodivine_lib_sbml::URL_MATHML,
                 biodivine_lib_sbml::URL_XSI,
+                biodivine_lib_sbml::URL_RDF,
+                biodivine_lib_sbml::URL_BQBIOL,
+                biodivine_lib_sbml::URL_BQMODEL,
+                biodivine_lib_sbml::URL_DUBLIN_CORE,
             ]
             .contains(&url.as_str())
             {
                 let expected = if url == biodivine_lib_sbml::URL_XSI {
                     "xsi"
+                } else if url == biodivine_lib_sbml::URL_RDF {
+                    "rdf"
+                } else if url == biodivine_lib_sbml::URL_BQBIOL {
+                    "bqbiol"
+                } else if url == biodivine_lib_sbml::URL_BQMODEL {
+                    "bqmodel"
+                } else if url == biodivine_lib_sbml::URL_DUBLIN_CORE {
+                    "dc"
                 } else {
                     ""
                 };
@@ -792,8 +804,9 @@ fn the_namespace_constants_are_the_library_values() {
             }
         }
         assert_eq!(
-            namespaces, 15,
-            "the module publishes the fifteen namespaces a document accepts"
+            namespaces, 19,
+            "the module publishes the fifteen namespaces a document accepts plus the four \
+             qualifier namespaces (RDF, bqbiol, bqmodel, Dublin Core)"
         );
         assert_eq!(packages, 10, "ten of them are SBML packages");
 
@@ -2217,5 +2230,100 @@ fn the_identifier_predicates_and_free_checks_run_through_the_bindings() {
             .unwrap()
             .call1((&compartment_element, "x"))
             .is_err());
+    });
+}
+
+
+/// The MIRIAM / RDF qualifier statements of an element: add, read and remove through the
+/// hand-written editing bridge, on the element of the document's model.
+#[test]
+fn qualifier_statements_round_trip_through_the_editing_bridge() {
+    Python::attach(|py| {
+        let module = module(py);
+        let source = r#"<?xml version="1.0" encoding="UTF-8"?>
+            <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+                <model id="m"><listOfCompartments>
+                    <compartment id="c" constant="true"/>
+                </listOfCompartments></model>
+            </sbml>"#;
+        let document = module
+            .getattr("Sbml")
+            .unwrap()
+            .call_method1("read_str", (source,))
+            .expect("the document parses");
+        let model = document.getattr("model").unwrap();
+        let element = model.getattr("element").unwrap();
+
+        let statements: Vec<(String, String, Vec<String>)> = module
+            .getattr("qualifier_statements")
+            .unwrap()
+            .call1((&element,))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(statements.is_empty());
+
+        let namespace = module.getattr("NS_BQBIOL").unwrap();
+        module
+            .getattr("add_qualifier_statement")
+            .unwrap()
+            .call1((&element, &namespace, "is", "urn:miriam:chebi:CHEBI:15393"))
+            .expect("the add is accepted");
+        let statements: Vec<(String, String, Vec<String>)> = module
+            .getattr("qualifier_statements")
+            .unwrap()
+            .call1((&element,))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(
+            statements,
+            vec![(
+                biodivine_lib_sbml::URL_BQBIOL.to_string(),
+                "is".to_string(),
+                vec!["urn:miriam:chebi:CHEBI:15393".to_string()]
+            )]
+        );
+
+        let mapped: Option<String> = module
+            .getattr("identifiers_org_url")
+            .unwrap()
+            .call1(("urn:miriam:pubmed:19233211",))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(
+            mapped.as_deref(),
+            Some("https://identifiers.org/pubmed:19233211")
+        );
+
+        let removed: bool = module
+            .getattr("remove_qualifier_statement")
+            .unwrap()
+            .call1((
+                &element,
+                biodivine_lib_sbml::URL_BQBIOL,
+                "is",
+                "urn:miriam:chebi:CHEBI:15393",
+            ))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(removed);
+        let statements: Vec<(String, String, Vec<String>)> = module
+            .getattr("qualifier_statements")
+            .unwrap()
+            .call1((&element,))
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert!(statements.is_empty());
+
+        // An empty resource is refused with a ValueError, not written.
+        let error = module
+            .getattr("add_qualifier_statement")
+            .unwrap()
+            .call1((&element, &namespace, "is", ""));
+        assert!(error.is_err(), "an empty resource is refused");
     });
 }

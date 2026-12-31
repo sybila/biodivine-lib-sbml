@@ -22,6 +22,9 @@
 //!   * [`validation`] — `SbmlIssue`, `RuleInfo`, `rules()`;
 //!   * [`references`] — the references bridge: `SbmlDocument.referencesTo` / `renameSid` and the
 //!     metaid pair, over the library's `references` module (task A4);
+//!   * [`annotations`] — the MIRIAM / RDF qualifier statements of an element:
+//!     `XmlElement.qualifierStatements` / `addQualifierStatement` / `removeQualifierStatement`
+//!     and the `identifiersOrgUrl` helper, over the library's `annotations` module;
 //!   * [`values`] — how an attribute value crosses the boundary (`WasmValue`);
 //!   * [`error`] — the error translation (`SbmlValueError`, the use-after-free throw);
 //!   * [`class_macro`] — the shared members of every generated wrapper class;
@@ -49,6 +52,7 @@
 // for no gain.
 #![allow(clippy::result_large_err)]
 
+pub mod annotations;
 pub mod class_macro;
 pub mod document;
 pub mod element;

@@ -12,9 +12,9 @@ use biodivine_lib_sbml::{
     package_urls_of as rust_package_urls_of, written_url_of as rust_written_url_of,
     ARRAYS_NAMESPACE_URLS, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS, DYN_NAMESPACE_URLS,
     FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS,
-    NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT,
-    NS_MATHML, NS_MULTI, NS_QUAL, NS_REQ, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS,
-    REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES,
+    NS_ARRAYS, NS_BQBIOL, NS_BQMODEL, NS_COMP, NS_DISTRIB, NS_DUBLIN_CORE, NS_DYN, NS_EMPTY,
+    NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_MULTI, NS_QUAL, NS_RDF, NS_REQ,
+    NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES,
 };
 use pyo3::prelude::*;
 
@@ -72,6 +72,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("NS_DISTRIB", NS_DISTRIB)?;
     module.add("NS_DYN", NS_DYN)?;
     module.add("NS_ARRAYS", NS_ARRAYS)?;
+    module.add("NS_RDF", NS_RDF)?;
+    module.add("NS_BQBIOL", NS_BQBIOL)?;
+    module.add("NS_BQMODEL", NS_BQMODEL)?;
+    module.add("NS_DUBLIN_CORE", NS_DUBLIN_CORE)?;
 
     // The published namespace sets.
     module.add("SBML_ROOT_NAMESPACES", SBML_ROOT_NAMESPACES.to_vec())?;

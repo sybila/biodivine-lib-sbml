@@ -851,6 +851,38 @@ pub const NS_XSI: Namespace = ("xsi", URL_XSI);
 /// its URL are both empty.
 pub const NS_EMPTY: Namespace = ("", URL_EMPTY);
 
+/// The URL of the RDF namespace: the vocabulary of the `rdf:RDF` / `rdf:Description` /
+/// `rdf:Bag` / `rdf:li` structure an MIRIAM annotation is written in
+/// ([`crate::annotations`] reads and writes it).
+pub const URL_RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+/// The RDF namespace, as the `(prefix, url)` pair this crate writes new RDF names with.
+pub const NS_RDF: Namespace = ("rdf", URL_RDF);
+
+/// The URL of the BioModels biology qualifiers namespace: the `bqbiol:` qualifiers
+/// (`is`, `isVersionOf`, `isDescribedBy`, ...) that relate an object to a biological entity.
+pub const URL_BQBIOL: &str = "http://biomodels.net/biology-qualifiers/";
+
+/// The BioModels biology qualifiers namespace, as the `(prefix, url)` pair this crate writes
+/// new `bqbiol:` qualifier elements with.
+pub const NS_BQBIOL: Namespace = ("bqbiol", URL_BQBIOL);
+
+/// The URL of the BioModels model qualifiers namespace: the `bqmodel:` qualifiers
+/// (`is`, `isDescribedBy`, `isDerivedFrom`, ...) that relate an object to a model.
+pub const URL_BQMODEL: &str = "http://biomodels.net/model-qualifiers/";
+
+/// The BioModels model qualifiers namespace, as the `(prefix, url)` pair this crate writes
+/// new `bqmodel:` qualifier elements with.
+pub const NS_BQMODEL: Namespace = ("bqmodel", URL_BQMODEL);
+
+/// The URL of the Dublin Core elements namespace, whose `dc:` qualifiers (for example
+/// `dc:source`, `dc:title`) occur in MIRIAM-style annotations alongside the BioModels ones.
+pub const URL_DUBLIN_CORE: &str = "http://purl.org/dc/elements/1.1/";
+
+/// The Dublin Core elements namespace, as the `(prefix, url)` pair this crate writes new
+/// `dc:` qualifier elements with.
+pub const NS_DUBLIN_CORE: Namespace = ("dc", URL_DUBLIN_CORE);
+
 /// Convert a `(prefix, url)` namespace pair into the `xml_dom` representation used by the
 /// underlying document.
 ///

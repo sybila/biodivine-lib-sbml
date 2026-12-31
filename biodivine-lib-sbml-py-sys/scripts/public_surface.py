@@ -1325,6 +1325,12 @@ EDITING_NAMES = {
     "references::identifiers::is_metaid_free": "is_metaid_free",
     "references::identifiers::suggest_free_sid": "suggest_free_sid",
     "references::identifiers::suggest_free_unit_sid": "suggest_free_unit_sid",
+    "annotations::qualifier_statements": "qualifier_statements",
+    "annotations::add_qualifier_statement": "add_qualifier_statement",
+    "annotations::remove_qualifier_statement": "remove_qualifier_statement",
+    "annotations::remove_qualifier": "remove_qualifier",
+    "annotations::identifiers_org_url": "identifiers_org_url",
+    "annotations::qualifier_namespace": "qualifier_namespace",
 }
 for _path, _name, _members in (
     ("math::infix::InfixError", "InfixDiagnostic", ("start", "end", "message")),
@@ -1337,6 +1343,7 @@ for _path, _name, _members in (
     ("references::table::ReferenceEntry", "ReferenceEntry", ("class", "class_package", "attribute", "attribute_package", "targets", "target_package", "kind", "rewritten", "basis")),
     ("references::table::ReferenceKind", "ReferenceKind", ("SId", "MetaId", "UnitSId")),
     ("references::table::ReferenceBasis", "ReferenceBasis", ("Checked", "SpecRule", "SpecRequirement")),
+    ("annotations::QualifierStatement", "QualifierStatement", ("namespace", "qualifier", "resources", "new")),
 ):
     EDITING_NAMES[_path] = _name
     for _member in _members:
@@ -1656,6 +1663,37 @@ EXCEPTIONS: dict[str, tuple[str, str, str]] = {
         "-",
         "The library item stays public; the binding exposed it twice: `NS_ARRAYS[1]` is the "
         "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_RDF": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_RDF[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_BQBIOL": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_BQBIOL[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_BQMODEL": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_BQMODEL[1]` is the "
+        "same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "URL_DUBLIN_CORE": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: `NS_DUBLIN_CORE[1]` is "
+        "the same URL, so the `(prefix, url)` pair keeps it.",
+    ),
+    "annotations::AnnotationError": (
+        "not bound",
+        "-",
+        "The library item stays public; the binding exposed it twice: a refused "
+        "`add_qualifier_statement` raises `ValueError` with the error's message, so no "
+        "Python value is an `AnnotationError` and its variants are not a class.",
     ),
     "Sbml::root": (
         "not bound",

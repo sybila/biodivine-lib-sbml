@@ -41,7 +41,10 @@
 //!  5. [references], the identifier references: the table of the reference attributes, the scan
 //!     that finds every site naming an identifier, and the rename that moves a declaration and its
 //!     references in one call.
-//!  6. [extension], for a package written outside this crate: the cast of a core object to the
+//!  6. [annotations], the MIRIAM / RDF qualifier statements of an object's `<annotation>`: the
+//!     read, add and remove of one `bqbiol:` / `bqmodel:` statement, handling the
+//!     `metaid` / `rdf:about` link.
+//!  7. [extension], for a package written outside this crate: the cast of a core object to the
 //!     package's view, and the injection of the package's rules.
 //!
 //! ## The smallest useful program
@@ -131,6 +134,7 @@ use crate::core::Model;
 #[cfg(doc)]
 use crate::xml::{Namespace, SbmlObject};
 
+pub mod annotations;
 pub mod arrays;
 pub mod comp;
 pub mod constraint;
@@ -204,12 +208,13 @@ pub use crate::constants::namespaces::{
     is_package_namespace_of, package_of_namespace_url, package_urls_of, written_url_of,
     ARRAYS_NAMESPACE_URLS, COMP_NAMESPACE_URLS, DISTRIB_NAMESPACE_URLS, DYN_NAMESPACE_URLS,
     FBC_NAMESPACE_URLS, GROUPS_NAMESPACE_URLS, LAYOUT_NAMESPACE_URLS, MULTI_NAMESPACE_URLS,
-    NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_EMPTY, NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT,
-    NS_MATHML, NS_MULTI, NS_QUAL, NS_REQ, NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS,
-    REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_ARRAYS,
+    NS_ARRAYS, NS_BQBIOL, NS_BQMODEL, NS_COMP, NS_DISTRIB, NS_DUBLIN_CORE, NS_DYN, NS_EMPTY,
+    NS_FBC, NS_GROUPS, NS_HTML, NS_LAYOUT, NS_MATHML, NS_MULTI, NS_QUAL, NS_RDF, NS_REQ,
+    NS_SBML_CORE, NS_XSI, QUAL_NAMESPACE_URLS, REQ_NAMESPACE_URLS, SBML_ROOT_NAMESPACES,
+    URL_BQBIOL, URL_BQMODEL, URL_DUBLIN_CORE, URL_EMPTY, URL_HTML, URL_MATHML, URL_PACKAGE_ARRAYS,
     URL_PACKAGE_COMP, URL_PACKAGE_DISTRIB, URL_PACKAGE_DYN, URL_PACKAGE_FBC, URL_PACKAGE_GROUPS,
-    URL_PACKAGE_LAYOUT, URL_PACKAGE_MULTI, URL_PACKAGE_QUAL, URL_PACKAGE_REQ, URL_SBML_CORE,
-    URL_XSI,
+    URL_PACKAGE_LAYOUT, URL_PACKAGE_MULTI, URL_PACKAGE_QUAL, URL_PACKAGE_REQ, URL_RDF,
+    URL_SBML_CORE, URL_XSI,
 };
 
 /// Writes the `xsi:type` attribute of an element, declaring the XML Schema instance namespace on it
