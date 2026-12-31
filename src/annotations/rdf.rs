@@ -234,7 +234,7 @@ fn new_li(document: &crate::xml::Document, resource: &str) -> XmlElement {
     li
 }
 
-/// The write half of [`add_qualifier_statement`]: the metaid is already ensured.
+/// The write half of [`crate::core::SBase::add_qualifier_statement`]: the metaid is already ensured.
 pub(crate) fn add_to_element(
     element: &XmlElement,
     metaid: &str,

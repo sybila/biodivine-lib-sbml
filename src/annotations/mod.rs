@@ -226,7 +226,7 @@ pub(crate) fn qualifier_statements_of(element: &XmlElement) -> Vec<QualifierStat
 /// caller-supplied namespace must be vetted here, before anything is written. The
 /// RDF namespace is refused by URL, whatever prefix it is bound under: it is the
 /// structure of the annotation, and a qualifier written in it would be invisible
-/// to [`qualifier_statements`], which skips `rdf:` children as structure.
+/// to [`crate::core::SBase::qualifier_statements`], which skips `rdf:` children as structure.
 fn validate_qualifier_namespace(namespace: Namespace) -> Result<(), AnnotationError> {
     let invalid = |message: String| AnnotationError::InvalidNamespace { namespace, message };
     if namespace.1.is_empty() {
@@ -320,7 +320,7 @@ pub(crate) fn remove_qualifier_statement_from(
 }
 
 /// Removes every resource of one qualifier statement of the element of an object, pruning the emptied
-/// containers the same way [`remove_qualifier_statement`] does.
+/// containers the same way [`crate::core::SBase::remove_qualifier_statement`] does.
 ///
 /// Returns `true` when at least one qualifier element was removed.
 pub(crate) fn remove_qualifier_from(
