@@ -585,8 +585,30 @@ fn clone_children_into(
 /// declaration the element already carries for the prefix it needs is left alone; a missing
 /// one is added with the prefix the name was written with (the default namespace for an
 /// unprefixed name), which is what keeps a `<p>` of a notes fragment in XHTML without ever
-/// re-binding the `<notes>` element that contains it.
+/// re-binding the `<notes>` element that contains it. An element in no namespace under a
+/// default binding in scope gets an explicit `xmlns=""` undeclaration, so it does not
+/// inherit the default on re-parsing.
 fn ensure_subtree_namespaces(root: &XmlElement) {
+    /// Declares `namespace` on `element` when the scope does not already bind its
+    /// prefix to its URI, and records the binding in the scope.
+    fn declare(
+        element: &XmlElement,
+        scope: &mut Vec<(Option<String>, Option<String>)>,
+        namespace: &biodivine_lib_xml_dom::Namespace,
+    ) {
+        let prefix = namespace.prefix_str().map(|prefix| prefix.to_string());
+        let bound = scope
+            .iter()
+            .rev()
+            .find(|(bound, _)| *bound == prefix)
+            .and_then(|(_, uri)| uri.clone());
+        if bound.as_deref() != Some(namespace.uri()) {
+            element.element().declare_namespace(namespace.clone());
+            scope.retain(|(bound, _)| *bound != prefix);
+            scope.push((prefix, Some(namespace.uri().to_string())));
+        }
+    }
+
     fn walk(element: &XmlElement, scope: &mut Vec<(Option<String>, Option<String>)>) {
         // The declarations this element already carries join the scope first: they are in
         // force for the element's own name and attributes as well as for its children.
@@ -598,28 +620,30 @@ fn ensure_subtree_namespaces(root: &XmlElement) {
                 namespace.map(|namespace| namespace.uri().to_string()),
             ));
         }
-        let mut declare = |namespace: &biodivine_lib_xml_dom::Namespace| {
-            let prefix = namespace.prefix_str().map(|prefix| prefix.to_string());
-            let bound = scope
-                .iter()
-                .rev()
-                .find(|(bound, _)| *bound == prefix)
-                .and_then(|(_, uri)| uri.clone());
-            if bound.as_deref() != Some(namespace.uri()) {
-                element.element().declare_namespace(namespace.clone());
-                scope.retain(|(bound, _)| *bound != prefix);
-                scope.push((prefix, Some(namespace.uri().to_string())));
-            }
-        };
         if let Some(namespace) = element.element().qualified_name().namespace() {
             if namespace.uri() != "http://www.w3.org/XML/1998/namespace" {
-                declare(namespace);
+                declare(element, scope, namespace);
+            }
+        } else {
+            // An element in no namespace inherits the default namespace in scope on
+            // re-parsing, so under a default binding it needs an explicit `xmlns=""`
+            // undeclaration to stay in no namespace (for example a `<foo/>` cloned
+            // under the `<annotation>` root, whose default the walk just declared).
+            let default_bound = scope
+                .iter()
+                .rev()
+                .find(|(bound, _)| bound.is_none())
+                .and_then(|(_, uri)| uri.clone());
+            if default_bound.is_some() {
+                element.element().undeclare_default_namespace();
+                scope.retain(|(bound, _)| bound.is_some());
+                scope.push((None, None));
             }
         }
         for (name, _) in element.element().attributes() {
             if let Some(namespace) = name.namespace() {
                 if namespace.uri() != "http://www.w3.org/XML/1998/namespace" {
-                    declare(namespace);
+                    declare(element, scope, namespace);
                 }
             }
         }
@@ -1230,6 +1254,38 @@ mod tests {
                 .namespace_url(),
             "http://www.sbml.org/sbml/level3/version1/core"
         );
+    }
+
+    /// A no-namespace child of a cloned annotation or notes stays in no namespace:
+    /// the default the walk declares on the root does not leak into it on re-parsing.
+    #[test]
+    fn a_no_namespace_child_stays_in_no_namespace() {
+        let sbml = document();
+        let model = the_model(&sbml);
+        model
+            .set_annotation_from_xml("<annotation><foo><bar/></foo></annotation>")
+            .expect("a no-namespace annotation root is accepted");
+        let written = sbml.to_xml_string().expect("the document writes");
+        assert!(written.contains(r#"<foo xmlns="">"#), "{written}");
+        let reparsed = Sbml::read_str(&written).expect("the written document parses back");
+        let annotation = SBase::annotation(&the_model(&reparsed))
+            .get()
+            .expect("the reparsed annotation");
+        assert_eq!(annotation.child_elements()[0].namespace_url(), "");
+        assert_eq!(
+            annotation.child_elements()[0].child_elements()[0].namespace_url(),
+            ""
+        );
+
+        model
+            .set_notes_from_xhtml(r#"<notes xmlns=""><foo/></notes>"#)
+            .expect("a no-namespace notes element is accepted");
+        let written = sbml.to_xml_string().expect("the document writes");
+        let reparsed = Sbml::read_str(&written).expect("the written document parses back");
+        let notes = SBase::notes(&the_model(&reparsed))
+            .get()
+            .expect("the reparsed notes");
+        assert_eq!(notes.child_elements()[0].namespace_url(), "");
     }
 
     /// A source whose root is not an `<annotation>` element in the core namespace or in
