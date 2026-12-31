@@ -215,6 +215,22 @@ macro_rules! sbml_class {
                 }
             }
 
+            /// Replace the `notes` child with XHTML parsed from `source`, the content of a
+            /// `<notes>` element (unprefixed element names are read in the XHTML namespace);
+            /// a complete `<notes>` element is accepted too. Raises `ValueError` when the
+            /// source is not well-formed XML, leaving the document unchanged.
+            fn set_notes_from_xhtml(&self, source: String) -> PyResult<()> {
+                <$rust as biodivine_lib_sbml::core::SBase>::set_notes_from_xhtml(&self.inner, &source).map_err(value_err)
+            }
+
+            /// Replace the `annotation` child with the `<annotation>` element parsed from
+            /// `source` (a complete XML document whose root is `<annotation>`). Raises
+            /// `ValueError` when the source is not well-formed XML or its root is not an
+            /// `<annotation>` element, leaving the document unchanged.
+            fn set_annotation_from_xml(&self, source: String) -> PyResult<()> {
+                <$rust as biodivine_lib_sbml::core::SBase>::set_annotation_from_xml(&self.inner, &source).map_err(value_err)
+            }
+
             /// The `replaced_elements` child, as a list of [`ReplacedElement`](biodivine_lib_sbml::ReplacedElement) objects.
             ///
             /// The list is a view of the document: reading an item reads the element, and appending or

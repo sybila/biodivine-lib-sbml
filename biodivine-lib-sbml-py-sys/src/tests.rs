@@ -1166,6 +1166,69 @@ fn the_math_expression_is_a_writable_property() {
     });
 }
 
+/// The content setters write formulas, notes and annotations from source text:
+/// `set_math_infix` on a formula site, and the `SBase` `set_notes_from_xhtml` /
+/// `set_annotation_from_xml` on any object, with malformed source refused.
+#[test]
+fn the_content_setters_write_math_notes_and_annotations_from_text() {
+    Python::attach(|py| {
+        let module = module(py);
+        let document = read(
+            &module,
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfCompartments><compartment id="c" constant="true"/></listOfCompartments><listOfReactions><reaction id="r" reversible="false"><kineticLaw/></reaction></listOfReactions></model></sbml>"#,
+        );
+        let model = document.getattr("model").unwrap();
+        let kinetic_law = model
+            .getattr("reactions")
+            .unwrap()
+            .get_item(0)
+            .unwrap()
+            .getattr("kinetic_law")
+            .unwrap();
+        kinetic_law
+            .call_method1("set_math_infix", ("k * S",))
+            .unwrap();
+        assert!(!kinetic_law.getattr("math").unwrap().is_none());
+        assert!(kinetic_law
+            .call_method1("set_math_infix", ("k *",))
+            .is_err());
+        assert!(model
+            .call_method1("set_notes_from_xhtml", ("<p>hello</p>",))
+            .is_ok());
+        assert!(!model.getattr("notes").unwrap().is_none());
+        assert!(model
+            .call_method1("set_notes_from_xhtml", ("<p>unclosed",))
+            .is_err());
+        assert!(model
+            .call_method1(
+                "set_annotation_from_xml",
+                (r#"<annotation><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="urn:x"/></rdf:RDF></annotation>"#,),
+            )
+            .is_ok());
+        assert!(!model.getattr("annotation").unwrap().is_none());
+        assert!(model
+            .call_method1("set_annotation_from_xml", ("<foo/>",))
+            .is_err());
+        // Math.from_infix builds a detached formula from text.
+        let xml_document = xml_document(&document);
+        let formula = module
+            .getattr("Math")
+            .unwrap()
+            .call_method1("from_infix", (&xml_document, "2 * x"))
+            .unwrap();
+        assert_eq!(
+            formula
+                .getattr("expression")
+                .unwrap()
+                .getattr("element_name")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "apply"
+        );
+    });
+}
+
 #[test]
 fn issues_and_descriptors_are_constructed_by_calling_the_class() {
     Python::attach(|py| {

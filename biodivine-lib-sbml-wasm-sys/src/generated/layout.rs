@@ -105,7 +105,7 @@ impl BoundingBox {
     }
 }
 
-crate::sbml_wasm_inherited!(BoundingBox, biodivine_lib_sbml::layout::BoundingBox; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(BoundingBox, biodivine_lib_sbml::layout::BoundingBox; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;compartmentGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -303,7 +303,7 @@ impl CompartmentGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(CompartmentGlyph, biodivine_lib_sbml::layout::CompartmentGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(CompartmentGlyph, biodivine_lib_sbml::layout::CompartmentGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;curveSegment&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -480,7 +480,7 @@ impl CubicBezier {
     }
 }
 
-crate::sbml_wasm_inherited!(CubicBezier, biodivine_lib_sbml::layout::CubicBezier; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(CubicBezier, biodivine_lib_sbml::layout::CubicBezier; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;curve&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -537,7 +537,7 @@ impl Curve {
     }
 }
 
-crate::sbml_wasm_inherited!(Curve, biodivine_lib_sbml::layout::Curve; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Curve, biodivine_lib_sbml::layout::Curve; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;dimensions&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -659,7 +659,7 @@ impl Dimensions {
     }
 }
 
-crate::sbml_wasm_inherited!(Dimensions, biodivine_lib_sbml::layout::Dimensions; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Dimensions, biodivine_lib_sbml::layout::Dimensions; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;generalGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -911,7 +911,7 @@ impl GeneralGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(GeneralGlyph, biodivine_lib_sbml::layout::GeneralGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(GeneralGlyph, biodivine_lib_sbml::layout::GeneralGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;layout:graphicalObject&#62;` element: the supertype of every glyph of the Layout package, a shape with an identifier, a bounding box and an optional reference to a model element.
 #[wasm_bindgen]
@@ -1000,7 +1000,7 @@ impl GraphicalObject {
     }
 }
 
-crate::sbml_wasm_inherited!(GraphicalObject, biodivine_lib_sbml::layout::GraphicalObject; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(GraphicalObject, biodivine_lib_sbml::layout::GraphicalObject; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;layout&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -1203,7 +1203,7 @@ impl Layout {
     }
 }
 
-crate::sbml_wasm_inherited!(Layout, biodivine_lib_sbml::layout::Layout; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Layout, biodivine_lib_sbml::layout::Layout; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;curveSegment&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -1340,7 +1340,7 @@ impl LineSegment {
     }
 }
 
-crate::sbml_wasm_inherited!(LineSegment, biodivine_lib_sbml::layout::LineSegment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(LineSegment, biodivine_lib_sbml::layout::LineSegment; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_id sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The point of a Layout package diagram: the `&#60;position&#62;` of a bounding box, and the `&#60;start&#62;`, `&#60;end&#62;`, `&#60;basePoint1&#62;` and `&#60;basePoint2&#62;` of a curve segment.
 #[wasm_bindgen]
@@ -1461,7 +1461,7 @@ impl Point {
     }
 }
 
-crate::sbml_wasm_inherited!(Point, biodivine_lib_sbml::layout::Point; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Point, biodivine_lib_sbml::layout::Point; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;reactionGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -1680,7 +1680,7 @@ impl ReactionGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(ReactionGlyph, biodivine_lib_sbml::layout::ReactionGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ReactionGlyph, biodivine_lib_sbml::layout::ReactionGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;referenceGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -1922,7 +1922,7 @@ impl ReferenceGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(ReferenceGlyph, biodivine_lib_sbml::layout::ReferenceGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(ReferenceGlyph, biodivine_lib_sbml::layout::ReferenceGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;speciesGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -2101,7 +2101,7 @@ impl SpeciesGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(SpeciesGlyph, biodivine_lib_sbml::layout::SpeciesGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(SpeciesGlyph, biodivine_lib_sbml::layout::SpeciesGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;speciesReferenceGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -2335,7 +2335,7 @@ impl SpeciesReferenceGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(SpeciesReferenceGlyph, biodivine_lib_sbml::layout::SpeciesReferenceGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(SpeciesReferenceGlyph, biodivine_lib_sbml::layout::SpeciesReferenceGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;textGlyph&#62;` element of the Layout package specification.
 #[wasm_bindgen]
@@ -2546,7 +2546,7 @@ impl TextGlyph {
     }
 }
 
-crate::sbml_wasm_inherited!(TextGlyph, biodivine_lib_sbml::layout::TextGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(TextGlyph, biodivine_lib_sbml::layout::TextGlyph; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_name sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(
     CompartmentGlyphList,

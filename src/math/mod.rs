@@ -88,7 +88,8 @@ mod operator;
 mod units;
 
 use crate::constants::namespaces::NS_MATHML;
-use crate::xml::{Document, XmlDefault, XmlElement, XmlWrapper};
+use crate::math::infix::InfixError;
+use crate::xml::{Document, XmlChild, XmlDefault, XmlElement, XmlWrapper};
 use sbml_macros::XmlWrapper;
 use std::fmt::{Display, Formatter};
 
@@ -142,6 +143,17 @@ impl Math {
         let formula = Math::new_empty(document);
         formula.set_expression(expression);
         formula
+    }
+
+    /// A new formula in `document` whose single expression is the formula `text` denotes,
+    /// in the libSBML Level 3 infix syntax ([`infix::parse`]).
+    ///
+    /// This is [`Math::new`] over a parsed expression, so the MathML namespace declaration
+    /// lands on the new `<math>` element exactly as it does for a built formula. On failure
+    /// the answer is every error the parse found, and no formula is built.
+    pub fn from_infix(document: Document, text: &str) -> Result<Math, Vec<InfixError>> {
+        let expression = infix::parse(&document, text)?;
+        Ok(Math::new(document, expression))
     }
 
     /// This formula as a typed node.
@@ -198,6 +210,31 @@ impl XmlDefault for Math {
     fn default(document: Document) -> Self {
         Math::new_empty(document)
     }
+}
+
+/// Replaces the `math` child behind `view` with a new formula holding `expression`.
+///
+/// The one implementation of every formula site's `set_math`: the formula is built in the
+/// view's document with [`Math::new`], so the MathML namespace declaration lands on the new
+/// `<math>` element, and the child view replaces (or, when the site has none, appends) it.
+/// An expression attached elsewhere is moved, as [`MathNode::push`] moves any node it is
+/// given.
+pub(crate) fn set_math_child<C: XmlChild<Math>>(view: &C, expression: MathNode) {
+    let formula = Math::new(view.parent().document(), expression);
+    XmlChild::set_raw(view, XmlWrapper::xml_element(&formula).clone());
+}
+
+/// Replaces the `math` child behind `view` with the formula `text` denotes.
+///
+/// The infix form of [`set_math_child`], through [`Math::from_infix`]: on a parse error
+/// nothing is replaced, so the site keeps the formula it had.
+pub(crate) fn set_math_child_infix<C: XmlChild<Math>>(
+    view: &C,
+    text: &str,
+) -> Result<(), Vec<InfixError>> {
+    let formula = Math::from_infix(view.parent().document(), text)?;
+    XmlChild::set_raw(view, XmlWrapper::xml_element(&formula).clone());
+    Ok(())
 }
 
 impl Display for Math {

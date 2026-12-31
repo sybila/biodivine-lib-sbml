@@ -182,7 +182,7 @@ impl Group {
     }
 }
 
-crate::sbml_wasm_inherited!(Group, biodivine_lib_sbml::groups::Group; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Group, biodivine_lib_sbml::groups::Group; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 /// The `&#60;member&#62;` element of the Groups package specification: one reference that makes an object a member of the enclosing `Group`.
 #[wasm_bindgen]
@@ -313,6 +313,6 @@ impl Member {
     }
 }
 
-crate::sbml_wasm_inherited!(Member, biodivine_lib_sbml::groups::Member; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
+crate::sbml_wasm_inherited!(Member, biodivine_lib_sbml::groups::Member; sbmlobject_element_name sbmlobject_element_namespace sbmlobject_xsi_type sbase_annotation sbase_cbo_term sbase_changed_maths sbase_dimensions sbmlobject_element_names sbase_indices sbmlobject_is_element sbmlobject_matches_element sbase_meta_id sbase_notes sbase_replaced_by sbase_replaced_elements sbase_sbo_term sbase_set_annotation_from_xml sbase_set_notes_from_xhtml sbmlobject_try_from_element sbase_uncertainties sbase_uncertainty xmlwrapper_xml_element);
 
 crate::sbml_wasm_list!(MemberList, biodivine_lib_sbml::groups::Member, Member);

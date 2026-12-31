@@ -974,6 +974,23 @@ impl Math {
             .map(crate::math::MathNode::from_rust))
     }
 
+    /// A new formula in document whose single expression is the formula text denotes,
+    /// in the libSBML Level 3 infix syntax (infix::parse).
+    ///
+    /// This is Math::new over a parsed expression, so the MathML namespace declaration
+    /// lands on the new <math> element exactly as it does for a built formula. On failure
+    /// the answer is every error the parse found, and no formula is built.
+    #[wasm_bindgen(js_name = fromInfix)]
+    pub fn from_infix(
+        document: &crate::document::SbmlDocument,
+        text: &str,
+    ) -> Result<Math, ValueFailure> {
+        let xml_document = document.root()?.rust()?.document();
+        biodivine_lib_sbml::math::Math::from_infix(xml_document, text)
+            .map(Math::from_rust)
+            .map_err(|errors| crate::math::infix_failure(text, errors))
+    }
+
     /// This formula as a typed node.
     ///
     /// The node is the root of the tree a caller navigates; it costs nothing, because it holds the

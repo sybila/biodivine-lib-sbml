@@ -57,6 +57,26 @@ impl PyMath {
         PyMath::from(Math::new_empty(document.rust_document().clone()))
     }
 
+    /// Creates a detached `<math>` element of `document` holding the formula `text`
+    /// denotes, in the libSBML Level 3 infix syntax.
+    ///
+    /// Raises:
+    ///     ValueError: if `text` does not parse as a formula of the subset.
+    #[staticmethod]
+    fn from_infix(document: &PyDocument, text: &str) -> PyResult<PyMath> {
+        Math::from_infix(document.rust_document().clone(), text)
+            .map(PyMath::from)
+            .map_err(|errors| {
+                value_err(
+                    errors
+                        .iter()
+                        .map(|error| error.to_string())
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                )
+            })
+    }
+
     /// The formula of this element as a typed node.
     ///
     /// Raises:

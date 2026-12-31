@@ -345,6 +345,8 @@ UNIFORM_SBASE_NAMES = (
     "sbo_term",
     "notes",
     "annotation",
+    "set_notes_from_xhtml",
+    "set_annotation_from_xml",
     "replaced_elements",
     "replaced_by",
     "changed_maths",
@@ -534,7 +536,33 @@ class Generator:
 '''
 
     def member_sbase(self, owner: Class, member: Member) -> None:
-        """The `SBase::sbml_root` accessor: the container the object belongs to."""
+        """The `SBase` members the shared macro does not render as a view: `sbml_root`,
+        and the `notes`/`annotation` content setters."""
+        name = member.item.path.rpartition("::")[2]
+        if name == "set_notes_from_xhtml":
+            # The call is the trait-qualified `set_notes_from_xhtml(&self.inner)`; the
+            # template in `class_macro.rs` carries the same text with `$rust` for the owner.
+            member.code = f'''
+    /// Replace the `notes` child with XHTML parsed from `source`, the content of a
+    /// `<notes>` element (unprefixed element names are read in the XHTML namespace);
+    /// a complete `<notes>` element is accepted too. Raises `ValueError` when the
+    /// source is not well-formed XML, leaving the document unchanged.
+    fn {name}(&self, source: String) -> PyResult<()> {{
+        {self.call[:-1]}, &source).map_err(value_err)
+    }}
+'''
+            return
+        if name == "set_annotation_from_xml":
+            member.code = f'''
+    /// Replace the `annotation` child with the `<annotation>` element parsed from
+    /// `source` (a complete XML document whose root is `<annotation>`). Raises
+    /// `ValueError` when the source is not well-formed XML or its root is not an
+    /// `<annotation>` element, leaving the document unchanged.
+    fn {name}(&self, source: String) -> PyResult<()> {{
+        {self.call[:-1]}, &source).map_err(value_err)
+    }}
+'''
+            return
         member.code = '''
     /// The `<sbml>` container of the document this object belongs to.
     #[getter]
@@ -899,6 +927,11 @@ class Generator:
         self.call = trait_call(
             owner.rust, member.item.impl_trait, member.item.path.rpartition("::")[2]
         )
+        if member.item.path.rpartition("::")[2] in {"set_math", "set_math_infix"}:
+            # The formula writers have no view to flatten; they are rendered by the
+            # wrapper-accessor setter shapes, against the trait-qualified call.
+            self.member_wrapper_accessor(owner, member)
+            return
         # A trait-provided accessor has the shape of an inherent one, so the same generator runs;
         # the call is the trait's method on the object, which is the same expression.
         self.member_property_or_child(owner, member)
@@ -1055,6 +1088,32 @@ class Generator:
         call = self.call
         name = member.item.path.rpartition("::")[2]
         signature = member.item.signature
+        if name in {"set_math", "set_math_infix"}:
+            # `call` is `self.inner.set_math()` or the trait-qualified form
+            # `<T as Rule>::set_math(&self.inner)`; the argument goes inside its closing
+            # parenthesis, after the receiver the trait form already carries.
+            separator = ", " if call.endswith("(&self.inner)") else ""
+            if name == "set_math":
+                member.code = f'''
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn {name}(&self, expression: PyMathNode) -> PyResult<()> {{
+        {call[:-1]}{separator}expression.inner);
+        Ok(())
+    }}
+'''
+            else:
+                member.code = f'''
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn {name}(&self, text: String) -> PyResult<()> {{
+        {call[:-1]}{separator}&text).map_err(|errors| {{
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        }})?;
+        Ok(())
+    }}
+'''
+            return
         # A wrapper accessor with a return type the binding knows how to convert.
         returns = return_type(signature)
         if returns in {"String"}:

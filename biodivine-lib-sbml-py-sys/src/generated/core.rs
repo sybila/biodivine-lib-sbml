@@ -92,6 +92,22 @@ sbml_class! {
         <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::set_math(&self.inner, expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AbstractRule as biodivine_lib_sbml::core::Rule>::set_math_infix(&self.inner, &text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -211,6 +227,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::set_math(&self.inner, expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AlgebraicRule as biodivine_lib_sbml::core::Rule>::set_math_infix(&self.inner, &text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -402,6 +434,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::set_math(&self.inner, expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        <biodivine_lib_sbml::core::AssignmentRule as biodivine_lib_sbml::core::Rule>::set_math_infix(&self.inner, &text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -850,6 +898,22 @@ sbml_class! {
         self.inner.math_node().map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `message` child element, or `None` when it is absent.
     ///
     /// The child is an arbitrary XML subtree, so it is returned as a raw element: the content of
@@ -1005,6 +1069,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         self.inner.math_node().map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -1451,6 +1531,22 @@ sbml_class! {
         self.inner.math_node().map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -1635,6 +1731,22 @@ sbml_class! {
         self.inner.math_node().map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `name` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn name(&self) -> PyResult<Option<String>> {
@@ -1765,6 +1877,22 @@ sbml_class! {
         self.inner.math_node().map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -1891,6 +2019,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         self.inner.math_node().map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `local_parameters` child, as a list of [`LocalParameter`](biodivine_lib_sbml::LocalParameter) objects.
@@ -3427,6 +3571,22 @@ sbml_class! {
         self.inner.math_node().map(PyMathNode::from)
     }
 
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
+    }
+
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
     #[getter]
     fn id(&self) -> PyResult<Option<String>> {
@@ -3587,6 +3747,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::math_node(&self.inner).map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::set_math(&self.inner, expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        <biodivine_lib_sbml::core::RateRule as biodivine_lib_sbml::core::Rule>::set_math_infix(&self.inner, &text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.
@@ -4662,6 +4838,22 @@ sbml_class! {
     #[getter]
     fn math_node(&self) -> Option<PyMathNode> {
         self.inner.math_node().map(PyMathNode::from)
+    }
+
+    /// Replace the `math` child with a new formula holding `expression`.
+    fn set_math(&self, expression: PyMathNode) -> PyResult<()> {
+        self.inner.set_math(expression.inner);
+        Ok(())
+    }
+
+    /// Replace the `math` child with the formula `text` denotes, in the libSBML Level 3
+    /// infix syntax. Raises `ValueError` when `text` does not parse, leaving the
+    /// previous formula in place.
+    fn set_math_infix(&self, text: String) -> PyResult<()> {
+        self.inner.set_math_infix(&text).map_err(|errors| {
+            value_err(errors.iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))
+        })?;
+        Ok(())
     }
 
     /// The `id` attribute, or `None` when it is missing; a value that does not parse raises `ValueError`.

@@ -35,9 +35,31 @@ pub trait Rule: SBase {
     /// The MathML formula of this rule as a typed node, or `None` when it has no `math` child.
     ///
     /// [`math`](Self::math) gives the raw element instead; attaching a new formula to a rule is
-    /// `self.math().set(Math::new(document, node))`.
+    /// `self.math().set(Math::new(document, node))`, or [`Rule::set_math`] with the expression
+    /// alone.
     fn math_node(&self) -> Option<MathNode> {
         self.math().get().map(|it| it.node())
+    }
+
+    /// Replace the `math` child of this rule with a new formula holding `expression`.
+    ///
+    /// The formula is built in this rule's document, so the MathML namespace declaration
+    /// lands on the new `<math>` element; a `math` child already present is replaced in
+    /// place, and one that is absent is appended.
+    fn set_math(&self, expression: MathNode) {
+        crate::math::set_math_child(&self.math(), expression);
+    }
+
+    /// Replace the `math` child of this rule with the formula `text` denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the rule keeps the formula it had.
+    ///
+    /// # Errors
+    ///
+    /// Returns every error the parse found when `text` is not a formula of the subset.
+    fn set_math_infix(&self, text: &str) -> Result<(), Vec<crate::math::infix::InfixError>> {
+        crate::math::set_math_child_infix(&self.math(), text)
     }
 }
 

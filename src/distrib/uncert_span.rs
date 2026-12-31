@@ -2,7 +2,7 @@ use crate::constants::namespaces::NS_DISTRIB;
 use crate::core::sbase::SbmlUtils;
 use crate::core::SId;
 use crate::distrib::UncertStatistic;
-use crate::math::Math;
+use crate::math::{Math, MathNode};
 use crate::xml::{
     Document, OptionalChild, OptionalSbmlChild, OptionalSbmlProperty, RequiredSbmlProperty,
     RequiredXmlProperty, XmlElement, XmlList, XmlNamedSubtype,
@@ -128,6 +128,27 @@ impl UncertSpan {
     /// accessor rather than with a package one.
     pub fn math(&self) -> OptionalChild<'_, Math> {
         self.optional_math_child("math")
+    }
+
+    /// Replace the `math` child of this element with a new formula holding `expression`.
+    ///
+    /// The formula is built in this element's document, so the MathML namespace declaration
+    /// lands on the new `<math>` element; a `math` child already present is replaced in
+    /// place, and one that is absent is appended.
+    pub fn set_math(&self, expression: MathNode) {
+        crate::math::set_math_child(&self.math(), expression);
+    }
+
+    /// Replace the `math` child of this element with the formula `text` denotes, in the
+    /// libSBML Level 3 infix syntax.
+    ///
+    /// On a parse error the element keeps the formula it had.
+    ///
+    /// # Errors
+    ///
+    /// Returns every error the parse found when `text` is not a formula of the subset.
+    pub fn set_math_infix(&self, text: &str) -> Result<(), Vec<crate::math::infix::InfixError>> {
+        crate::math::set_math_child_infix(&self.math(), text)
     }
 
     /// The `distrib:listOfUncertParameters` child inherited from `UncertParameter`, as a list of

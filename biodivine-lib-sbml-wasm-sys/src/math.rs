@@ -292,35 +292,45 @@ impl MathNode {
         let xml_document = document.root()?.rust()?.document();
         match infix::parse(&xml_document, text) {
             Ok(node) => Ok(MathNode::from_rust(node)),
-            Err(errors) => {
-                let spans: Vec<SyntaxSpanError> = errors
-                    .iter()
-                    .map(|error| {
-                        let (start, end) =
-                            byte_span_to_js_offsets(text, error.start(), error.end());
-                        SyntaxSpanError {
-                            start,
-                            end,
-                            message: error.message().to_string(),
-                        }
-                    })
-                    .collect();
-                // The parser reports at least one error with every failure; the empty arm keeps a
-                // failure without one a structured error rather than an index panic.
-                let message = match spans.len() {
-                    0 => "the formula does not parse".to_string(),
-                    1 => format!("the formula does not parse: {}", spans[0].message),
-                    count => format!(
-                        "the formula does not parse: {} (+{} more)",
-                        spans[0].message,
-                        count - 1
-                    ),
-                };
-                Err(ValueFailure::new("", Some(text.to_string()), message)
-                    .with_syntax_errors(spans))
-            }
+            Err(errors) => Err(infix_failure(text, errors)),
         }
     }
+}
+
+/// The structured failure of a refused infix parse: the `SbmlValueError` carrying the
+/// parse errors as `{ start, end, message }` objects with UTF-16 spans into `text`
+/// (see [`MathNode::parse_infix`]).
+///
+/// Shared by [`MathNode::parse_infix`] and the generated formula writers
+/// (`setMathInfix`, `Math.fromInfix`), so every infix failure crosses the boundary
+/// in the same shape.
+pub(crate) fn infix_failure(
+    text: &str,
+    errors: Vec<biodivine_lib_sbml::math::infix::InfixError>,
+) -> ValueFailure {
+    let spans: Vec<SyntaxSpanError> = errors
+        .iter()
+        .map(|error| {
+            let (start, end) = byte_span_to_js_offsets(text, error.start(), error.end());
+            SyntaxSpanError {
+                start,
+                end,
+                message: error.message().to_string(),
+            }
+        })
+        .collect();
+    // The parser reports at least one error with every failure; the empty arm keeps a
+    // failure without one a structured error rather than an index panic.
+    let message = match spans.len() {
+        0 => "the formula does not parse".to_string(),
+        1 => format!("the formula does not parse: {}", spans[0].message),
+        count => format!(
+            "the formula does not parse: {} (+{} more)",
+            spans[0].message,
+            count - 1
+        ),
+    };
+    ValueFailure::new("", Some(text.to_string()), message).with_syntax_errors(spans)
 }
 
 /// The minimal subtrees of `node` that make the library's printer drop the lossless verdict,

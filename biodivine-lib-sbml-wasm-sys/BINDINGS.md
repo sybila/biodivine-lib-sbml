@@ -131,6 +131,22 @@ generated `Cn` class carries the read/write `units` member (`getUnits` / `setUni
 `clearUnits`; the write produces the prefixed `sbml:units` spelling, which is what the
 specification requires).
 
+## Setting formulas, notes and annotations
+
+Every formula site writes its formula back: `setMath(node)` replaces the `math` child
+with a new formula holding the `MathNode`, and `setMathInfix(text)` replaces it with
+the formula the infix text denotes (the same structured failure as `parseInfix` on a
+syntax error, and the previous formula stays when the text does not parse).
+`Math.fromInfix(document, text)` builds the detached `<math>` element itself. Every
+`SBase` class writes its free-form children from source text:
+`setNotesFromXhtml(source)` (the content of a `<notes>` element; unprefixed element
+names are read in the XHTML namespace) and `setAnnotationFromXml(source)` (a complete
+`<annotation>` document). The namespace handling lives in the Rust crate, so the
+written document round-trips: a notes fragment's `<p>` is written with the XHTML
+declaration on the `<p>`, never as a default declaration on `<notes>`, and an
+annotation subtree's namespaces are declared where they are first used. A malformed
+source throws an `SbmlValueError` and leaves the document unchanged.
+
 ## The references bridge (task A4)
 
 `SbmlDocument.referencesTo(sid)`, `referencesToMetaid(metaid)`, `renameSid(old, new)`
@@ -345,8 +361,8 @@ with a reason, not a silent gap.
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **7541 items**, of which **3445 are bound**.
-The generated layer covers the **108** wrapper types with **2597**
+layer's rules: **7760 items**, of which **3662 are bound**.
+The generated layer covers the **108** wrapper types with **2812**
 member groups and **58** list classes; **291** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special
 classes (`Sbml`, `SbmlIssue`, `RuleSet`, `MathNode`, ...) are bound by the Python rules

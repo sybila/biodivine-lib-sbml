@@ -457,3 +457,19 @@ fn a_list_of_uncertainties_may_carry_the_distrib_id_and_name_of_the_release() {
         "a distrib:id that is not an SId is reported under the rule about its syntax"
     );
 }
+
+/// The statistics that carry a formula take a new one from infix text and from a
+/// `MathNode`.
+#[test]
+fn a_statistic_takes_a_new_formula() {
+    let document = fixture("distrib-example1.xml");
+    let handle = document.xml_element().document();
+    let parameter = UncertParameter::new(handle.clone(), "mean");
+    parameter.set_math_infix("x + 1").expect("a formula");
+    assert!(parameter.math().get().is_some());
+    parameter.set_math(crate::math::MathNode::ci(handle.clone(), "x"));
+    assert!(parameter.math().get().is_some());
+    let span = UncertSpan::new(handle, "range");
+    span.set_math_infix("x + 2").expect("a formula");
+    assert!(span.math().get().is_some());
+}
