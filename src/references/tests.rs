@@ -2114,6 +2114,119 @@ fn the_multi_species_reference_attribute_is_rewritten() {
     );
 }
 
+/// A rename site says which namespace its attribute is written in, the same way the scan does:
+/// a core attribute (and a `ci` text site) carries `None`, a package attribute carries its
+/// package URL - so a `comp:idRef` is not reported as a bare `idRef`, and a `qual:id`
+/// declaration is not reported as a core `id`.
+#[test]
+fn rename_sites_carry_the_attribute_namespace() {
+    use crate::constants::namespaces::{URL_PACKAGE_COMP, URL_PACKAGE_LAYOUT, URL_PACKAGE_QUAL};
+
+    // Core attributes are in no namespace, and neither is a `ci` text site.
+    let document = Sbml::read_str(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+             <model id="m">
+               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfSpecies>
+                 <species id="s" compartment="c" initialAmount="1"
+                          hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true"/>
+               </listOfSpecies>
+               <listOfReactions>
+                 <reaction id="r" reversible="false">
+                   <listOfReactants><speciesReference species="s" stoichiometry="1" constant="true"/></listOfReactants>
+                   <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>s</ci></math></kineticLaw>
+                 </reaction>
+               </listOfReactions>
+             </model>
+           </sbml>"#,
+    )
+    .expect("well-formed");
+    let model = model_of(&document);
+    let sites = rename_sid(&model, "s", "s_renamed").expect("the rename succeeds");
+    assert_eq!(sites.len(), 3, "{sites:#?}");
+    assert!(
+        sites.iter().all(|site| site.namespace.is_none()),
+        "core attributes and `ci` text carry no namespace: {sites:#?}"
+    );
+    assert!(sites
+        .iter()
+        .any(|site| site.kind == RenameSiteKind::MathIdentifier && site.namespace.is_none()));
+
+    // A package attribute carries its package URL: the layout `metaidRef` next to the core
+    // `metaid` declaration of the same rename.
+    let document = Sbml::read_str(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"
+               xmlns:layout="http://www.sbml.org/sbml/level3/version1/layout/version1"
+               level="3" version="2" layout:required="false">
+             <model id="m">
+               <listOfCompartments>
+                 <compartment id="c" constant="true" metaid="meta-one"/>
+               </listOfCompartments>
+               <layout:listOfCompartmentGlyphs>
+                 <layout:compartmentGlyph layout:id="g1" layout:compartment="c"
+                                          layout:metaidRef="meta-one"/>
+               </layout:listOfCompartmentGlyphs>
+             </model>
+           </sbml>"#,
+    )
+    .expect("well-formed");
+    let model = model_of(&document);
+    let sites = rename_metaid(&model, "meta-one", "meta-uno").expect("the rename succeeds");
+    assert_eq!(sites.len(), 2, "{sites:#?}");
+    let declaration = sites
+        .iter()
+        .find(|site| site.kind == RenameSiteKind::Declaration)
+        .expect("a declaration site");
+    assert_eq!(declaration.attribute.as_deref(), Some("metaid"));
+    assert_eq!(declaration.namespace, None, "the declaration is core");
+    let reference = sites
+        .iter()
+        .find(|site| site.kind == RenameSiteKind::Attribute)
+        .expect("a reference site");
+    assert_eq!(reference.attribute.as_deref(), Some("metaidRef"));
+    assert_eq!(
+        reference.namespace.as_deref(),
+        Some(URL_PACKAGE_LAYOUT),
+        "the `metaidRef` is a layout attribute"
+    );
+
+    // The `comp` chain reference the rename lists but does not rewrite says the `comp`
+    // namespace; the declaration and the core reference of the same rename do not.
+    let document = fixture("comp/comp-21001-pass-00-01-sev1-l3v1.xml");
+    let model = model_definition(&document, "moddef1");
+    let sites = rename_sid(&model, "p80", "p80_renamed").expect("the rename succeeds");
+    let listed: Vec<_> = sites.iter().filter(|site| !site.rewritten).collect();
+    assert_eq!(listed.len(), 1, "{listed:#?}");
+    assert_eq!(listed[0].attribute.as_deref(), Some("idRef"));
+    assert_eq!(
+        listed[0].namespace.as_deref(),
+        Some(URL_PACKAGE_COMP),
+        "the listed `idRef` is a `comp:idRef`"
+    );
+    assert!(sites
+        .iter()
+        .filter(|site| site.rewritten)
+        .all(|site| site.namespace.is_none()));
+
+    // A namespaced declaration: every attribute site of a `qual` rename carries the `qual`
+    // namespace, declaration (`qual:id`) and references (`qual:qualitativeSpecies`) alike;
+    // the `ci` text sites of the same rename carry none.
+    let document = fixture("test-qual/basic_example.xml");
+    let model = model_of(&document);
+    let sites = rename_sid(&model, "s_Cl", "renamed_s_Cl").expect("the rename succeeds");
+    assert!(!sites.is_empty(), "{sites:#?}");
+    assert!(
+        sites.iter().all(|site| match site.kind {
+            RenameSiteKind::MathIdentifier => site.namespace.is_none(),
+            _ => site.namespace.as_deref() == Some(URL_PACKAGE_QUAL),
+        }),
+        "every `qual` attribute site says the qual namespace: {sites:#?}"
+    );
+    assert!(sites.iter().any(|site| {
+        site.kind == RenameSiteKind::Declaration && site.attribute.as_deref() == Some("id")
+    }));
+}
+
 /// `find_entry` answers the pair the manifest of the WASM layer will ask for, and the answer
 /// carries the target classes the picker of workbench task C6 will list.
 #[test]

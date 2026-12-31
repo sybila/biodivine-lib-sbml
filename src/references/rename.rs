@@ -95,11 +95,18 @@ pub enum RenameSiteKind {
 /// `comp` chain reference whose value resolves in the namespace of a submodel, which the version
 /// 1 rename does not rewrite (the module page of [`super`] states the limitation).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct RenameSite {
     /// The element that carries the site.
     pub element: XmlElement,
     /// The local name of the attribute the site is, or `None` for a `ci` text site.
     pub attribute: Option<String>,
+    /// The namespace URL the attribute is written in, or `None` when the site is a `ci` text site
+    /// or the attribute is in no namespace (every core attribute). This is the same reading as
+    /// [`ReferenceSite::namespace`](super::scan::ReferenceSite::namespace): a `comp:idRef` site
+    /// says the `comp` namespace URL, not just `idRef`, so two same-named attributes in different
+    /// namespaces stay apart.
+    pub namespace: Option<String>,
     /// What the site is.
     pub kind: RenameSiteKind,
     /// The identifier the site held before the rename.
@@ -261,6 +268,7 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
         .map(|(element, name)| RenameSite {
             element: element.clone(),
             attribute: Some(name.local_name_str().to_string()),
+            namespace: namespace_of(name),
             kind: RenameSiteKind::Declaration,
             old: old.to_string(),
             new: new.to_string(),
@@ -292,6 +300,7 @@ pub fn rename_sid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSite>
                 .name
                 .as_ref()
                 .map(|name| name.local_name_str().to_string()),
+            namespace: site.name.as_ref().and_then(namespace_of),
             kind: if site.name.is_some() {
                 RenameSiteKind::Attribute
             } else {
@@ -380,6 +389,7 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
         .map(|(element, name)| RenameSite {
             element: element.clone(),
             attribute: Some(name.local_name_str().to_string()),
+            namespace: namespace_of(name),
             kind: RenameSiteKind::Declaration,
             old: old.to_string(),
             new: new.to_string(),
@@ -395,6 +405,7 @@ pub fn rename_metaid(model: &Model, old: &str, new: &str) -> Result<Vec<RenameSi
                 .name
                 .as_ref()
                 .map(|name| name.local_name_str().to_string()),
+            namespace: site.name.as_ref().and_then(namespace_of),
             kind: RenameSiteKind::Attribute,
             old: old.to_string(),
             // The value the site holds after the rename (the field contract of
@@ -446,6 +457,13 @@ fn identifier_space(element: &XmlElement) -> Space {
     } else {
         Space::SId
     }
+}
+
+/// The namespace URL a qualified attribute name is written in, or `None` when it is in no
+/// namespace. The scan's `Site::into_public` reads the same value the same way.
+fn namespace_of(name: &QualifiedName) -> Option<String> {
+    name.namespace()
+        .map(|namespace| namespace.uri().to_string())
 }
 
 /// The value of the attribute with the local name `local` on `element`, whatever namespace it is
