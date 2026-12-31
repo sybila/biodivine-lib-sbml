@@ -292,7 +292,10 @@ fn qualifier_statements(element: &PyElement) -> Vec<QualifierStatement> {
 ///
 /// The library's `Namespace` is a `&'static str` pair, so a Python caller can only
 /// name a namespace the library knows - the same restriction `activate_package`
-/// applies to packages.
+/// applies to packages. The known qualifier namespaces are the ones
+/// `annotations::qualifier_namespace` maps: `bqbiol`, `bqmodel` and `dc`. The RDF
+/// namespace is the structure of an annotation, not a qualifier vocabulary, so it
+/// is not one of them.
 fn known_qualifier_namespace(
     namespace: (String, String),
 ) -> PyResult<biodivine_lib_sbml::xml::Namespace> {
@@ -300,7 +303,6 @@ fn known_qualifier_namespace(
         ("bqbiol", biodivine_lib_sbml::URL_BQBIOL) => Ok(biodivine_lib_sbml::NS_BQBIOL),
         ("bqmodel", biodivine_lib_sbml::URL_BQMODEL) => Ok(biodivine_lib_sbml::NS_BQMODEL),
         ("dc", biodivine_lib_sbml::URL_DUBLIN_CORE) => Ok(biodivine_lib_sbml::NS_DUBLIN_CORE),
-        ("rdf", biodivine_lib_sbml::URL_RDF) => Ok(biodivine_lib_sbml::NS_RDF),
         (prefix, url) => Err(value_err(format!(
             "unknown qualifier namespace {prefix:?} -> {url:?}"
         ))),
@@ -309,7 +311,7 @@ fn known_qualifier_namespace(
 
 /// Adds one resource to one qualifier statement of an element. `namespace` is a `(prefix, url)`
 /// pair, as for `activate_package`, and must be one of the known qualifier namespaces
-/// (`NS_BQBIOL`, `NS_BQMODEL`, `NS_DUBLIN_CORE`, `NS_RDF`). A refused add raises `ValueError`.
+/// (`NS_BQBIOL`, `NS_BQMODEL`, `NS_DUBLIN_CORE`). A refused add raises `ValueError`.
 #[pyfunction]
 fn add_qualifier_statement(
     element: &PyElement,

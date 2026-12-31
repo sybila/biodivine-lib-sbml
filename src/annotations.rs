@@ -140,8 +140,10 @@ pub fn qualifier_namespace(namespace_url: &str) -> Option<Namespace> {
 pub enum AnnotationError {
     /// The resource is empty: an `rdf:li` without an `rdf:resource` names nothing.
     EmptyResource,
-    /// The qualifier namespace is not a usable XML namespace (an empty URL, or a prefix
-    /// that is not a valid XML name).
+    /// The qualifier namespace is not a usable XML namespace (an empty URL, a prefix
+    /// that is not a valid XML name or a reserved prefix bound to a non-reserved URL,
+    /// or the RDF namespace, which is the structure of an annotation rather than a
+    /// qualifier vocabulary).
     InvalidNamespace {
         /// The namespace pair that was refused.
         namespace: Namespace,
@@ -214,6 +216,36 @@ pub fn qualifier_statements(element: &XmlElement) -> Vec<QualifierStatement> {
     statements
 }
 
+/// Whether `namespace` is a usable qualifier namespace, checked without panicking.
+///
+/// The check goes through the `Namespace` constructors of the underlying XML layer,
+/// which return a `Result` for an invalid prefix (not an NCName) and for a reserved
+/// binding (`xmlns`, or `xml` bound to a URL other than the XML namespace): the
+/// `qualified_name` helper that writes with a namespace panics on those, so a
+/// caller-supplied namespace must be vetted here, before anything is written. The
+/// RDF namespace is refused by URL, whatever prefix it is bound under: it is the
+/// structure of the annotation, and a qualifier written in it would be invisible
+/// to [`qualifier_statements`], which skips `rdf:` children as structure.
+fn validate_qualifier_namespace(namespace: Namespace) -> Result<(), AnnotationError> {
+    let invalid = |message: String| AnnotationError::InvalidNamespace { namespace, message };
+    if namespace.1.is_empty() {
+        return Err(invalid("the namespace URL is empty".to_string()));
+    }
+    if namespace.1 == URL_RDF {
+        return Err(invalid(
+            "the RDF namespace is the structure of an annotation, not a qualifier vocabulary"
+                .to_string(),
+        ));
+    }
+    let result = if namespace.0.is_empty() {
+        biodivine_lib_xml_dom::Namespace::without_prefix(namespace.1)
+    } else {
+        biodivine_lib_xml_dom::Namespace::prefixed(namespace.1, namespace.0)
+    };
+    result.map_err(|error| invalid(error.to_string()))?;
+    Ok(())
+}
+
 /// Adds one resource to one qualifier statement of the element of an object.
 ///
 /// The qualifier element is reused when the object already has one with the same
@@ -229,8 +261,10 @@ pub fn qualifier_statements(element: &XmlElement) -> Vec<QualifierStatement> {
 ///
 /// # Errors
 ///
-/// Returns [`AnnotationError`] for an empty resource or for a namespace / qualifier
-/// that is not a usable XML name, before writing anything.
+/// Returns [`AnnotationError`] for an empty resource, for a namespace / qualifier
+/// that is not a usable XML name, or for the RDF namespace (which is the structure
+/// of an annotation, not a qualifier vocabulary), before writing anything: a refused
+/// add leaves the document unchanged and generates no `metaid`.
 pub fn add_qualifier_statement(
     element: &XmlElement,
     namespace: Namespace,
@@ -240,12 +274,7 @@ pub fn add_qualifier_statement(
     if resource.trim().is_empty() {
         return Err(AnnotationError::EmptyResource);
     }
-    if namespace.1.is_empty() {
-        return Err(AnnotationError::InvalidNamespace {
-            namespace,
-            message: "the namespace URL is empty".to_string(),
-        });
-    }
+    validate_qualifier_namespace(namespace)?;
     qualified_name(namespace, qualifier).map_err(|message| {
         if qualifier.is_empty() {
             AnnotationError::InvalidQualifier {
@@ -1166,6 +1195,93 @@ mod tests {
             document.to_xml_string().expect("the document serializes")
         );
         assert!(species.meta_id().get().is_some(), "no metaid was generated");
+    }
+
+    /// A namespace pair with an invalid or reserved prefix is refused with
+    /// `AnnotationError::InvalidNamespace`, not a panic: the validation goes through
+    /// the `Namespace` constructors, whose `Result` names the problem. The document
+    /// is unchanged and no `metaid` is generated, because the namespace is checked
+    /// before the `metaid` handling writes anything.
+    #[test]
+    fn an_invalid_namespace_prefix_is_refused_without_a_write() {
+        let document = Sbml::read_str(
+            r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="s" compartment="c" initialAmount="1"
+               hasOnlySubstanceUnits="false" boundaryCondition="true" constant="true"/>
+    </listOfSpecies>
+  </model>
+</sbml>"#,
+        )
+        .expect("the test document is well-formed XML");
+        let species = species(&document);
+        let before = document.to_xml_string().expect("the document serializes");
+        for namespace in [
+            ("bad prefix", URL_BQBIOL),
+            ("1bad", URL_BQBIOL),
+            ("bad:prefix", URL_BQBIOL),
+            ("xmlns", URL_BQBIOL),
+            ("xml", "http://example.org/not-the-xml-namespace"),
+            ("", ""),
+        ] {
+            assert!(
+                matches!(
+                    add_qualifier_statement(
+                        species.xml_element(),
+                        namespace,
+                        "is",
+                        "urn:miriam:chebi:CHEBI:15393"
+                    ),
+                    Err(AnnotationError::InvalidNamespace { .. })
+                ),
+                "{namespace:?} is refused"
+            );
+        }
+        assert_eq!(
+            before,
+            document.to_xml_string().expect("the document serializes"),
+            "a refused add writes nothing"
+        );
+        assert!(
+            species.meta_id().get().is_none(),
+            "a refused add generates no metaid"
+        );
+    }
+
+    /// The RDF namespace is not a qualifier vocabulary: an add in it is refused,
+    /// because `qualifier_statements` skips `rdf:` children as structure and a
+    /// written `rdf:is` would be a statement the read half cannot see.
+    #[test]
+    fn the_rdf_namespace_is_refused_as_a_qualifier_namespace() {
+        let document = document();
+        let species = species(&document);
+        let before = document.to_xml_string().expect("the document serializes");
+        assert!(matches!(
+            add_qualifier_statement(
+                species.xml_element(),
+                crate::NS_RDF,
+                "is",
+                "urn:miriam:chebi:CHEBI:15393"
+            ),
+            Err(AnnotationError::InvalidNamespace { .. })
+        ));
+        // The URL is refused whatever prefix it is bound under.
+        assert!(matches!(
+            add_qualifier_statement(
+                species.xml_element(),
+                ("bqbiol", crate::URL_RDF),
+                "is",
+                "urn:miriam:chebi:CHEBI:15393"
+            ),
+            Err(AnnotationError::InvalidNamespace { .. })
+        ));
+        assert_eq!(
+            before,
+            document.to_xml_string().expect("the document serializes")
+        );
+        assert!(qualifier_statements(species.xml_element()).is_empty());
     }
 
     /// The `identifiers.org` mapping: MIRIAM URNs and OBO PURLs become

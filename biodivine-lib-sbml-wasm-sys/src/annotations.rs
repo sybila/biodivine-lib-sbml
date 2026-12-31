@@ -16,9 +16,11 @@
 //!
 //! An add names its qualifier by namespace *URL*: the library's `Namespace` is a static
 //! `(prefix, url)` pair, so a write is possible for the namespaces the library knows
-//! (`bqbiol:`, `bqmodel:`, `dc:` and `rdf:`) and a refusal names the URL that is not one of
-//! them. A remove matches by namespace URL and qualifier local name alone, so it needs no
-//! known-namespace check. A refused add throws a `SbmlValueError` and writes nothing.
+//! (`bqbiol:`, `bqmodel:` and `dc:`) and a refusal names the URL that is not one of
+//! them. The RDF namespace is the structure of an annotation, not a qualifier
+//! vocabulary, so it is not one of them. A remove matches by namespace URL and
+//! qualifier local name alone, so it needs no known-namespace check. A refused add
+//! throws a `SbmlValueError` and writes nothing.
 
 use biodivine_lib_sbml::annotations;
 use biodivine_lib_sbml::xml::Namespace;
@@ -33,7 +35,6 @@ fn known_qualifier_namespace(namespace_url: &str) -> Result<Namespace, ValueFail
         biodivine_lib_sbml::URL_BQBIOL => Ok(biodivine_lib_sbml::NS_BQBIOL),
         biodivine_lib_sbml::URL_BQMODEL => Ok(biodivine_lib_sbml::NS_BQMODEL),
         biodivine_lib_sbml::URL_DUBLIN_CORE => Ok(biodivine_lib_sbml::NS_DUBLIN_CORE),
-        biodivine_lib_sbml::URL_RDF => Ok(biodivine_lib_sbml::NS_RDF),
         _ => Err(ValueFailure::new(
             "",
             None,
@@ -76,8 +77,8 @@ impl XmlElement {
     /// element when one exists and building the `annotation` / `rdf:RDF` / `rdf:Description`
     /// chain (with a generated `metaid` when the element has none) when it does not.
     ///
-    /// `namespaceUrl` must be the URL of a known qualifier namespace (`bqbiol:`, `bqmodel:`,
-    /// `dc:` or `rdf:`); a refusal throws a `SbmlValueError` and writes nothing.
+    /// `namespaceUrl` must be the URL of a known qualifier namespace (`bqbiol:`, `bqmodel:`
+    /// or `dc:`); a refusal throws a `SbmlValueError` and writes nothing.
     #[wasm_bindgen(js_name = addQualifierStatement)]
     pub fn add_qualifier_statement(
         &self,
