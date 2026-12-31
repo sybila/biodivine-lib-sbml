@@ -273,6 +273,33 @@ fn the_manifest_keeps_the_package_origins_the_workbench_gates_on() {
     );
 }
 
+/// The closed MathML sets ride on the manifest array as named properties, and they are the
+/// same lists the standalone exports return (the library's tables, in the same order).
+#[wasm_bindgen_test]
+fn the_manifest_carries_the_math_operator_and_constant_sets() {
+    let manifest = sbml_manifest();
+    let value: JsValue = manifest.clone().into();
+    let operators = array_field(&value, "mathOperators").expect("mathOperators is a property");
+    let constants = array_field(&value, "mathConstants").expect("mathConstants is a property");
+    let spelled = |array: &js_sys::Array| -> Vec<String> {
+        (0..array.length())
+            .map(|index| array.get(index).as_string().expect("a name is a string"))
+            .collect()
+    };
+    assert_eq!(
+        spelled(&operators),
+        biodivine_lib_sbml_wasm_sys::math::math_operator_names()
+    );
+    assert_eq!(
+        spelled(&constants),
+        biodivine_lib_sbml_wasm_sys::math::math_constant_names()
+    );
+    assert!(spelled(&operators).contains(&"plus".to_string()));
+    assert!(spelled(&constants).contains(&"pi".to_string()));
+    // The named properties do not change the array shape: the class objects alone count.
+    assert!(manifest.length() > 100, "the class objects still count");
+}
+
 /// The positive side of task A4: the manifest carries the reference table's targets for the
 /// attributes the table covers, and nothing for the plain value attributes. The assertions are
 /// the acceptance criteria of the task (spec section 5.5): a core `SIdRef` pair, a package

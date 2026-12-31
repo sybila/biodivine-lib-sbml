@@ -85,6 +85,77 @@ fn a_blank_document_is_a_level_3_version_2_shell() {
 }
 
 #[wasm_bindgen_test]
+fn level_checked_and_version_checked_answer_null_for_a_missing_attribute() {
+    // A document that declares neither attribute: the throwing accessors fail, the checked
+    // forms answer `null`.
+    let document = SbmlDocument::read(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+        <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"/>"#,
+    )
+    .expect("a bare <sbml> root reads");
+    assert!(document.level().is_err(), "level() throws when missing");
+    assert!(document.version().is_err(), "version() throws when missing");
+    assert_eq!(document.level_checked().unwrap(), None);
+    assert_eq!(document.version_checked().unwrap(), None);
+
+    // A present but non-numeric value still throws, with the attribute and the raw text.
+    let mut document = SbmlDocument::read(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+        <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="three" version="2"/>"#,
+    )
+    .expect("a malformed level still reads as XML");
+    let failure = document
+        .level_checked()
+        .expect_err("`three` is not a number");
+    assert_eq!(failure.attribute, "level");
+    assert_eq!(failure.raw.as_deref(), Some("three"));
+    assert_eq!(document.version_checked().unwrap(), Some(2));
+
+    // A freed document fails the checked form too, instead of trapping.
+    document.free();
+    let failure = document
+        .level_checked()
+        .expect_err("a freed document fails");
+    assert_eq!(failure.freed_class.as_deref(), Some("SbmlDocument"));
+}
+
+#[wasm_bindgen_test]
+fn activate_package_declares_a_package_by_name() {
+    let mut document = SbmlDocument::create_blank();
+    assert_eq!(document.level_checked().unwrap(), Some(3));
+    assert_eq!(document.version_checked().unwrap(), Some(2));
+    assert_eq!(document.packages().unwrap().length(), 0);
+
+    document
+        .activate_package("qual")
+        .expect("qual is a typed package");
+    // Activating again changes nothing.
+    document
+        .activate_package("qual")
+        .expect("activating twice is fine");
+    let packages = document.packages().unwrap();
+    assert_eq!(packages.length(), 1);
+    let qual = package_entry(&packages, "qual").expect("qual is declared");
+    assert_eq!(bool_field(&qual, "required"), Some(false));
+    assert_eq!(
+        string_field(&qual, "url").as_deref(),
+        Some("http://www.sbml.org/sbml/level3/version1/qual/version1")
+    );
+    let written = document.to_xml_string().unwrap();
+    assert!(written.contains("xmlns:qual="), "{written}");
+    assert!(written.contains("qual:required=\"false\""), "{written}");
+
+    let failure = document
+        .activate_package("no-such-package")
+        .expect_err("an unknown package name is refused");
+    assert!(failure.message.contains("no-such-package"));
+    document.free();
+    assert!(document
+        .activate_package("qual")
+        .is_err_and(|failure| failure.freed_class.as_deref() == Some("SbmlDocument")));
+}
+
+#[wasm_bindgen_test]
 fn the_declared_packages_carry_their_required_flag() {
     // `model.sbml` declares the layout package as not required...
     let mut document =

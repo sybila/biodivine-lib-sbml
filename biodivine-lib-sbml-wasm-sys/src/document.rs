@@ -1,10 +1,13 @@
 //! The document handle of the layer: [`SbmlDocument`].
 //!
 //! The workbench's worker owns exactly one live document (workbench spec, section 4.1), and this
-//! class is it: read, create blank, write, validate, the model child, the level and the version,
-//! the declared packages and the root element (workbench spec, section 5.3). Every method throws
-//! instead of trapping, and `free()` empties the handle so a use after free is a clean throw.
+//! class is it: read, create blank, write, validate, the model child, the level and the version
+//! (throwing, and the nullable `levelChecked`/`versionChecked` forms), declaring a package
+//! (`activatePackage`), the declared packages and the root element (workbench spec, section
+//! 5.3). Every method throws instead of trapping, and `free()` empties the handle so a use
+//! after free is a clean throw.
 
+use biodivine_lib_sbml::xml::XmlProperty;
 use biodivine_lib_sbml::{
     Sbml, NS_ARRAYS, NS_COMP, NS_DISTRIB, NS_DYN, NS_FBC, NS_GROUPS, NS_LAYOUT, NS_MULTI, NS_QUAL,
     NS_REQ,
@@ -143,15 +146,75 @@ impl SbmlDocument {
     }
 
     /// The declared SBML level.
+    ///
+    /// Fails when the attribute is missing or malformed (see [`levelChecked`](Self::level_checked)
+    /// for the form that answers `null` for a missing attribute instead of throwing).
     #[wasm_bindgen]
     pub fn level(&self) -> Result<u32, ValueFailure> {
         self.level_or_version("level")
     }
 
     /// The declared SBML version.
+    ///
+    /// Fails when the attribute is missing or malformed (see [`versionChecked`](Self::version_checked)
+    /// for the form that answers `null` for a missing attribute instead of throwing).
     #[wasm_bindgen]
     pub fn version(&self) -> Result<u32, ValueFailure> {
         self.level_or_version("version")
+    }
+
+    /// The declared SBML level, or `null` when the attribute is missing.
+    ///
+    /// The nullable form of [`level`](Self::level): it follows the Rust
+    /// `Sbml::level().get_checked()` reading, so a document that does not declare a level
+    /// answers `null` rather than throwing, while a value that is present but not a number
+    /// still throws (with the attribute name and the raw text), as does a use after `free()`.
+    #[wasm_bindgen(js_name = levelChecked)]
+    pub fn level_checked(&self) -> Result<Option<u32>, ValueFailure> {
+        self.level_or_version_checked("level")
+    }
+
+    /// The declared SBML version, or `null` when the attribute is missing.
+    ///
+    /// The nullable form of [`version`](Self::version): it follows the Rust
+    /// `Sbml::version().get_checked()` reading, so a document that does not declare a version
+    /// answers `null` rather than throwing, while a value that is present but not a number
+    /// still throws (with the attribute name and the raw text), as does a use after `free()`.
+    #[wasm_bindgen(js_name = versionChecked)]
+    pub fn version_checked(&self) -> Result<Option<u32>, ValueFailure> {
+        self.level_or_version_checked("version")
+    }
+
+    /// Declares the SBML package `name` in this document, so its elements and attributes can be
+    /// used.
+    ///
+    /// `name` is one of the package identifiers [`packages`](Self::packages) reports: `arrays`,
+    /// `comp`, `distrib`, `dyn`, `fbc`, `groups`, `layout`, `multi`, `qual` or `req`. The
+    /// declaration is the library's `Sbml::activate_package` one: the package's conventional
+    /// prefix is bound to its namespace URL on the `<sbml>` element and its `required`
+    /// attribute is set to `"false"` unless it is already `"true"`. Activating a package the
+    /// document already declares changes nothing. The packages the library does not type
+    /// (render, spatial) have no name here, and an unknown name throws.
+    #[wasm_bindgen(js_name = activatePackage)]
+    pub fn activate_package(&self, name: &str) -> Result<(), ValueFailure> {
+        let document = self.this()?;
+        let Some((_, package)) = PACKAGES.iter().find(|(candidate, _)| *candidate == name) else {
+            return Err(ValueFailure::new(
+                "",
+                None,
+                format!(
+                    "unknown SBML package `{name}`: expected one of {}",
+                    PACKAGES
+                        .iter()
+                        .map(|(candidate, _)| *candidate)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ));
+        };
+        document
+            .activate_package(*package)
+            .map_err(|message| ValueFailure::new("", None, message))
     }
 
     /// The declared packages: the typed ones the document declares, each with the prefix the
@@ -201,25 +264,32 @@ impl SbmlDocument {
     }
 
     fn level_or_version(&self, which: &str) -> Result<u32, ValueFailure> {
-        let element = self.this()?.root().element();
-        let name = biodivine_lib_xml_dom::QualifiedName::without_namespace(which)
-            .map_err(|message| ValueFailure::new("", None, message.to_string()))?;
-        match element
-            .attribute(&name)
-            .map(|value| value.as_str().to_string())
-        {
-            Some(text) => match text.trim().parse::<u32>() {
-                Ok(number) => Ok(number),
-                Err(_) => Err(ValueFailure::new(
-                    which,
-                    Some(text),
-                    "the attribute is not a number",
-                )),
-            },
+        match self.level_or_version_checked(which)? {
+            Some(number) => Ok(number),
             None => Err(ValueFailure::new(
                 which,
                 None,
                 "the document does not declare the attribute",
+            )),
+        }
+    }
+
+    /// The checked reading of `level`/`version`: `Ok(None)` for a missing attribute, and a
+    /// [`ValueFailure`] carrying the attribute name and the raw text for a present one that is
+    /// not a number (the Rust `get_checked()` reading, not a hand-rolled parse).
+    fn level_or_version_checked(&self, which: &str) -> Result<Option<u32>, ValueFailure> {
+        let document = self.this()?;
+        let view = if which == "level" {
+            document.level()
+        } else {
+            document.version()
+        };
+        match view.get_checked() {
+            Ok(number) => Ok(number),
+            Err(message) => Err(ValueFailure::new(
+                view.simple_name(),
+                view.get_raw(),
+                message,
             )),
         }
     }

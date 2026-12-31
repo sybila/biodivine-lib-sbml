@@ -45,8 +45,9 @@ The rules of the workbench specification (section 5.1), stated as implemented:
    JS accessors are not expressible through `wasm-bindgen`, so "getter and setter" are method
    pairs, not property syntax.
 3. **No panics cross the boundary.** The `_checked` semantics are exposed under the plain names. A
-   malformed value makes the getter throw an `Error` whose `name` is `SbmlValueError` and whose
-   `attribute` and `raw` fields carry the attribute name and the unparsed text (§5.1 rule 3).
+   malformed value makes the getter throw a `SbmlValueError` (a real `Error` subclass, so
+   `instanceof` works as well as the `name` marker) whose `attribute` and `raw` fields carry the
+   attribute name and the unparsed text (§5.1 rule 3).
    The generic `XmlElement.attribute(name)` returns the unparsed string, so the UI can show and
    repair broken values.
 4. **Enumerations as strings**, exactly as the document spells them; the manifest lists the

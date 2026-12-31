@@ -27,10 +27,12 @@ and the members this generator cannot express yet are listed by
    v)`, `remove(i)`, `push(v)`, `pop()` and `items()`. JS property syntax is not
    expressible through `wasm-bindgen`, so getter and setter are method pairs.
 3. **No panics cross the boundary.** The `_checked` semantics are exposed under the plain
-   names. A malformed value makes the getter throw an `Error` whose `name` is
-   `SbmlValueError`, carrying `attribute` (the attribute name) and `raw` (the unparsed
-   text). `XmlElement.attribute(name)` returns the unparsed string, so the UI can show
-   and repair broken values.
+   names. A malformed value makes the getter throw a `SbmlValueError` — a real `Error`
+   subclass defined by a static `inline_js` snippet and re-exported from the package, so
+   `instanceof SbmlValueError` works as well as the `name` marker — carrying `attribute`
+   (the attribute name) and `raw` (the unparsed text). `XmlElement.attribute(name)`
+   returns the unparsed string, so the UI can show and repair broken values; a use after
+   `free()` throws the sibling subclass `SbmlFreedError`.
 4. **Enumerations as strings**, exactly as the document spells them; the manifest lists
    the allowed values of every enumeration, read from the library's own `Display`
    implementations and `strum` attributes (task A2).
@@ -41,7 +43,8 @@ and the members this generator cannot express yet are listed by
    the `free()` that `wasm-bindgen` generates, which releases the object. A use after `free()`
    does not trap: `wasm-bindgen` throws an `Error` ("Attempt to use a moved value"). The Rust
    side keeps an inherent `free()` that empties the handle, after which every method fails with
-   an `SbmlFreedError`; it is not exported, because a second `free` would shadow the releasing one.
+   an `SbmlFreedError` (the `Error` subclass of rule 3, carrying `class`); it is not exported,
+   because a second `free` would shadow the releasing one.
 
 ## The hand-written special classes
 
@@ -51,6 +54,14 @@ The classes of workbench spec section 5.3 and 5.4 are hand-written, not generate
 tree (`src/math.rs`) and the references bridge of `SbmlDocument`
 (`src/references.rs`, task A4). The list classes are generated from one macro
 (`src/list.rs`).
+
+`SbmlDocument.level()` / `version()` throw when the attribute is missing or malformed;
+`levelChecked()` / `versionChecked()` are their nullable forms (the Rust `get_checked()`
+reading: `null` when missing, a throw when present but not a number), and
+`activatePackage(name)` declares one of the typed packages by its identifier (`qual`,
+`fbc`, ...) through the library's `activate_package`. `XmlElement.attributeByLocalName`
+reads an attribute by local name alone (the Rust `get_attribute`), so `qual:id` and
+`rdf:about` need no namespace URI.
 
 ## The infix bridge (task A3)
 
@@ -187,8 +198,10 @@ cholesterol fixture; the workbench calls them on user action, never per keystrok
 
 ## The manifest and the dispatch table (task A2)
 
-`sbmlManifest()` (generated `src/generated/manifest.rs`) returns one object per
-generated class, in the schema of workbench spec section 5.5:
+`sbmlManifest()` (generated `src/generated/manifest.rs`) returns an array with one
+object per generated class, in the schema of workbench spec section 5.5, carrying the
+closed MathML sets as named properties `mathOperators` and `mathConstants` (the same
+lists the standalone `mathOperatorNames()` / `mathConstantNames()` exports return):
 
 ```jsonc
 {
@@ -267,9 +280,15 @@ The conventions the workbench manifest consumers must honour:
 * **Math fields are not manifest members.** The `math`/`math_node` accessors return the
   `MathNode` tree, which the workbench fetches through its `math(handle, field)` protocol
   request; the manifest describes the attributes, children and lists only.
-* **List `js` names** drop the `listOf` prefix (`listOfReactants` is `reactants`); the
-  binding methods of a list member are `get{Camel(name)}List()` and friends, with the
-  full accessor name.
+* **List `js` names** are the accessor stem, not a name derived from the XML: they drop
+  the `listOf` prefix (`listOfReactants` is `reactants`), and the binding methods of a
+  list member are `get{Camel(name)}List()` and friends from that stem —
+  `listOfQualitativeSpecies` has the stem `qualSpecies`, so the method is
+  `getQualSpeciesList()`, not `getQualitativeSpeciesList()`.
+* **The MathML sets ride on the array**: `mathOperators` and `mathConstants` are named
+  properties of the returned array (its `length` and iteration still see only the class
+  objects), read from the library's `MathOperator::ALL` / `MathConstant::ALL` at run
+  time, so a table change moves them without a regeneration.
 
 The dispatch table (generated `src/generated/dispatch.rs`) answers the typed class of a
 generic element: `XmlElement.typed()` returns the instance, or `undefined` when the
@@ -299,7 +318,7 @@ with a reason, not a silent gap.
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **7518 items**, of which **3431 are bound**.
+layer's rules: **7523 items**, of which **3431 are bound**.
 The generated layer covers the **108** wrapper types with **2597**
 member groups and **58** list classes; **288** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special

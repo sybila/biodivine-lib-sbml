@@ -33,11 +33,12 @@
 //! # The failure model
 //!
 //! No panic crosses the boundary: the `_checked` semantics are exposed under the plain names, a
-//! malformed attribute value throws an error whose `name` is `SbmlValueError` and which carries the
-//! attribute name and the raw text, and a method called on a freed object throws instead of
-//! trapping. [`init`] installs `console_error_panic_hook` when the crate is built with the
-//! `panic-hook` feature, so the panics that remain (a library bug the no-panic rule did not
-//! anticipate) print before the worker dies (workbench spec, section 4.5).
+//! malformed attribute value throws a `SbmlValueError` (a real `Error` subclass, so `instanceof`
+//! works as well as the `name` marker) carrying the attribute name and the raw text, and a method
+//! called on a freed object throws a `SbmlFreedError` instead of trapping. [`init`] installs
+//! `console_error_panic_hook` when the crate is built with the `panic-hook` feature, so the
+//! panics that remain (a library bug the no-panic rule did not anticipate) print before the
+//! worker dies (workbench spec, section 4.5).
 
 #![deny(missing_docs)]
 // Every fallible member returns `Result<_, ValueFailure>`, and `wasm-bindgen` turns the error into

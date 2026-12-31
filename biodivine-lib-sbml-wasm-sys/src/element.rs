@@ -176,6 +176,19 @@ impl XmlElement {
             .map(|value| value.as_str().to_string()))
     }
 
+    /// The unparsed value of the attribute with the given *local* name, in any namespace, or
+    /// `null` when the element carries no attribute of that local name.
+    ///
+    /// The namespace-free counterpart of [`attribute`](Self::attribute): it reads by local name
+    /// alone (the Rust `XmlElement::get_attribute`), so a package attribute is reached without
+    /// knowing its namespace URI — `qual:id`, `rdf:about`, `sbml:units`. When the element
+    /// carries several attributes of the local name, the one in no namespace wins, and among
+    /// namespaced ones the first by namespace URI, as the Rust reading defines it.
+    #[wasm_bindgen(js_name = attributeByLocalName)]
+    pub fn attribute_by_local_name(&self, name: &str) -> Result<Option<String>, ValueFailure> {
+        Ok(self.this()?.get_attribute(name))
+    }
+
     /// Sets one attribute to `value`, declaring `namespace` (a namespace URI) when it is given.
     #[wasm_bindgen(js_name = setAttribute)]
     pub fn set_attribute(
