@@ -1423,7 +1423,7 @@ level,version,package,rule_id,kind,status,source,in_validated_rules,in_source,no
 3,1,qual,qual-20307,validation,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,
 3,1,qual,qual-20308,validation,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,
 3,1,qual,qual-20309,validation,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,
-3,1,qual,qual-20310,validation,partial,sbml-level-3/version-1/qual/spec/apdx-validation.tex,no,yes,
+3,1,qual,qual-20310,validation,disabled,sbml-level-3/version-1/qual/spec/apdx-validation.tex,disabled,no,
 3,1,qual,qual-20311,consistency,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,
 3,1,qual,qual-20312,validation,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,
 3,1,qual,qual-20313,validation,implemented,sbml-level-3/version-1/qual/spec/apdx-validation.tex,yes,yes,

@@ -33,8 +33,8 @@ const PUBLISHED_PACKAGES: &[(&str, Option<&str>, &str)] = &[
 ];
 
 /// The rules the crate checks under the id of another rule, per package: `arrays-10204` is core rule
-/// 10201, and `distrib-10205` widens core rule 10205.
-const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("arrays", 1), ("distrib", 1)];
+/// 10201, `distrib-10205` widens core rule 10205, and `qual-20310` is checked as `qual-20608`.
+const CHECKED_UNDER_ANOTHER_ID: &[(&str, usize)] = &[("arrays", 1), ("distrib", 1), ("qual", 1)];
 
 /// The row of FBC Version 3, which has no schema to count and is therefore not in the matrix.
 const FBC_VERSION_3: &str = "| [fbc version 3](#package-fbc-version-3) | no, out of scope | 0 | 0 \

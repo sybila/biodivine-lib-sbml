@@ -732,7 +732,7 @@ pub(crate) mod tests {
     /// The placement states of [`RuleListException`], each with the assertions it carries.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum ExceptionState {
-        /// The crate checks the rule under the id of the core rule whose sentence it repeats or
+        /// The crate checks the rule under the id of another rule whose sentence it repeats or
         /// extends and never emits the package id: the package id is a `#` line, not a descriptor.
         CheckedElsewhere,
         /// The crate does not check the rule: the package id is a `#` line, not a descriptor, and
@@ -768,6 +768,14 @@ pub(crate) mod tests {
             "distrib-10205",
         ),
         (
+            ExceptionState::CheckedElsewhere,
+            "states the Output half of qual-20608 from the species side: a constant \
+             QualitativeSpecies cannot be the subject of an Output, which is the same fault \
+             qual-20608 reports on the Output; the crate reports under qual-20608 and never \
+             emits the package id",
+            "qual-20310",
+        ),
+        (
             ExceptionState::NotChecked,
             "the crate does not check the rule; the module documentation groups and justifies \
              the gap, and the comparison file keeps the id as a comment",
@@ -796,7 +804,7 @@ pub(crate) mod tests {
              the corpus; the coverage matrix records it as `partial` and VALIDATION.md names \
              the disagreement",
             "layout-20403 layout-20407 layout-20803 layout-20911 layout-21003 layout-21011 \
-             layout-21503 layout-21603 qual-20310 qual-20508 qual-20607",
+             layout-21503 layout-21603 qual-20508 qual-20607",
         ),
         (
             ExceptionState::Struck,
