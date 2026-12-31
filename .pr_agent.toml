@@ -12,7 +12,6 @@ glob = [
     "test-inputs/**",
     "scripts/full-corpus-baseline/**",
     "docs/design/rule-coverage.md",
-    "biodivine-lib-sbml-py-sys/BINDINGS.md",
     "biodivine-lib-sbml-py-sys/src/generated/**",
 ]
 
