@@ -3,8 +3,12 @@
 # `gates` job without coverage measurement. Without this ignore, every change
 # to them reports as 0% patch coverage and fails the patch status check
 # regardless of the tests that cover them, so patch coverage is measured over
-# the crate the coverage job actually instruments.
+# the crate the coverage job actually instruments. The same holds for
+# `examples/`: tarpaulin builds the examples but never executes them (the
+# `probe_*` examples take a document argument and would fail without one),
+# so example code is never instrumented either.
 coverage:
   ignore:
     - "biodivine-lib-sbml-py-sys/**"
     - "biodivine-lib-sbml-wasm-sys/**"
+    - "examples/**"

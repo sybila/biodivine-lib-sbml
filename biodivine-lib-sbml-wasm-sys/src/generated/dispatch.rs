@@ -30,10 +30,11 @@
 //! (`FbcSpecies.castFromSuper`). A view is a class whose supertype lives in another
 //! library module and which claims only its supertype's tags.
 //!
-//! The order is derived, not hand-written: the subtype map comes from the crate's own
-//! `impl XmlSubtype<Super> for Sub` declarations (the same source the Python layer
-//! reads), and the tag-to-classes map from the `#[sbml_object(..)]` declarations. A tag
-//! two unrelated classes claim fails the generator run rather than guessing.
+//! The order is derived, not hand-written: the subtype map and the tag-to-classes
+//! map come from the public type registry (`xml::object_types`, printed by
+//! `examples/probe_object_metadata`), which reads each type's `SbmlObject`
+//! declaration and subtype relation as data. A tag two unrelated classes claim
+//! fails the generator run rather than guessing.
 //!
 //! The fixture table at the bottom is data for the test suite (workbench spec, section
 //! 5.6): one row per class and element tag, each with the element to build and the class

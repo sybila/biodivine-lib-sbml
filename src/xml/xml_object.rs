@@ -126,10 +126,11 @@ use crate::xml::{Document, XmlElement, XmlWrapper};
 /// element, and usually do. A `<layout:compartmentGlyph>` is a [`CompartmentGlyph`] and also a
 /// [`GraphicalObject`], and a `<layout:curveSegment xsi:type="CubicBezier">` is a
 /// [`CubicBezier`] and also a [`LineSegment`], because the second of each pair is the declared
-/// supertype of the first. A caller that needs the most specific type therefore has to ask for the
-/// subtypes it knows (or use [`XmlWrapper`] up- and downcasts), and a
-/// caller that treats the answer as unique has to make sure the type it asks about is not a
-/// supertype.
+/// supertype of the first. A caller that needs the most specific type can ask
+/// [`most_specific_type()`](crate::xml::most_specific_type), which dispatches over the public
+/// type registry ([`object_types()`](crate::xml::object_types())) by subtype depth; a caller that
+/// asks a type test directly and treats the answer as unique has to make sure the type it asks
+/// about is not a supertype.
 ///
 /// [`CompartmentGlyph`]: crate::layout::CompartmentGlyph
 /// [`GraphicalObject`]: crate::layout::GraphicalObject

@@ -70,6 +70,11 @@ pub enum Sign {
     Unknown,
 }
 
+impl Sign {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[Sign::Positive, Sign::Negative, Sign::Dual, Sign::Unknown];
+}
+
 impl TryFrom<String> for Sign {
     type Error = String;
 
@@ -123,6 +128,14 @@ pub enum TransitionInputEffect {
     None,
     /// The transition consumes the species, i.e. lowers its level.
     Consumption,
+}
+
+impl TransitionInputEffect {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        TransitionInputEffect::None,
+        TransitionInputEffect::Consumption,
+    ];
 }
 
 impl TryFrom<String> for TransitionInputEffect {

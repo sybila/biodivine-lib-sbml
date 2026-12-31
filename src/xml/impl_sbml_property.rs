@@ -111,6 +111,10 @@ impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for SbmlProperty<'_, T> {
         self.element
     }
 
+    fn namespace(&self) -> crate::xml::Namespace {
+        self.property_namespace
+    }
+
     fn qualified_name(&self, write_doc: bool) -> Result<QualifiedName, String> {
         if self.is_sbml_core() {
             // A core attribute is unprefixed and lives in no namespace, so it needs no
@@ -201,6 +205,10 @@ impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for OptionalSbmlProperty<'_,
         self.0.element
     }
 
+    fn namespace(&self) -> crate::xml::Namespace {
+        self.0.namespace()
+    }
+
     fn qualified_name(&self, write_doc: bool) -> Result<QualifiedName, String> {
         self.0.qualified_name(write_doc)
     }
@@ -213,6 +221,10 @@ impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for OptionalSbmlProperty<'_,
 impl<T: XmlPropertyType> crate::xml::XmlProperty<T> for RequiredSbmlProperty<'_, T> {
     fn element(&self) -> &XmlElement {
         self.0.element
+    }
+
+    fn namespace(&self) -> crate::xml::Namespace {
+        self.0.namespace()
     }
 
     fn qualified_name(&self, write_doc: bool) -> Result<QualifiedName, String> {
@@ -307,9 +319,11 @@ impl<T: XmlPropertyType> std::fmt::Debug for RequiredSbmlProperty<'_, T> {
 
 #[cfg(test)]
 mod tests {
+    use crate::constants::namespaces::{NS_EMPTY, NS_FBC, NS_SBML_CORE};
     use crate::core::{sbase::sid, SBase};
     use crate::xml::{
-        OptionalXmlChild, OptionalXmlProperty, RequiredXmlProperty, XmlProperty, XmlWrapper,
+        OptionalXmlChild, OptionalXmlProperty, Property, RequiredXmlProperty, XmlProperty,
+        XmlWrapper,
     };
     use crate::Sbml;
 
@@ -517,5 +531,26 @@ mod tests {
         assert_eq!(species.constant().get_checked(), Ok(None));
         assert!(!species.constant().get());
         assert!(model.compartments().get().unwrap().get(0).constant().get());
+    }
+
+    /// A property view carries the namespace its accessor was declared with, so the
+    /// package an attribute belongs to is data of the view: the core `id`, the FBC
+    /// `strict` attribute of a model, and a plain unprefixed property.
+    #[test]
+    fn a_property_view_carries_the_namespace_of_its_accessor() {
+        let document = Sbml::read_str(&fbc_document(
+            "http://www.sbml.org/sbml/level3/version1/fbc/version1",
+            "fbc",
+            false,
+        ))
+        .expect("well-formed document");
+        let model = document.model().get().expect("a model");
+        assert_eq!(model.id().namespace(), NS_SBML_CORE);
+        assert_eq!(model.id().simple_name(), "id");
+        assert_eq!(model.strict().namespace(), NS_FBC);
+        assert_eq!(model.strict().simple_name(), "strict");
+
+        let plain: Property<'_, String> = Property::new(model.xml_element(), "unprefixed");
+        assert_eq!(plain.namespace(), NS_EMPTY);
     }
 }

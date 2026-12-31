@@ -1192,6 +1192,10 @@ fn reading_units_matches_the_local_name() {
     match &node {
         MathNode::Cn(cn) => {
             assert_eq!(cn.units().get(), None);
+            // The written attribute is always `sbml:units`: the view reports the SBML core
+            // namespace under the `sbml` prefix, not the empty-namespace default of a plain
+            // property, even though reading matches the attribute by local name.
+            assert_eq!(cn.units().namespace(), ("sbml", URL_SBML_CORE));
             cn.units().set_some(&"mole".to_string());
             assert_eq!(cn.units().get(), Some("mole".to_string()));
             cn.units().clear().expect("clearing cannot fail");

@@ -166,6 +166,45 @@ pub enum BaseUnit {
     Weber,
 }
 
+impl BaseUnit {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        BaseUnit::Ampere,
+        BaseUnit::Avogadro,
+        BaseUnit::Becquerel,
+        BaseUnit::Candela,
+        BaseUnit::Coulomb,
+        BaseUnit::Dimensionless,
+        BaseUnit::Farad,
+        BaseUnit::Gram,
+        BaseUnit::Gray,
+        BaseUnit::Hertz,
+        BaseUnit::Henry,
+        BaseUnit::Item,
+        BaseUnit::Joule,
+        BaseUnit::Katal,
+        BaseUnit::Kelvin,
+        BaseUnit::Kilogram,
+        BaseUnit::Litre,
+        BaseUnit::Lumen,
+        BaseUnit::Lux,
+        BaseUnit::Metre,
+        BaseUnit::Mole,
+        BaseUnit::Newton,
+        BaseUnit::Ohm,
+        BaseUnit::Pascal,
+        BaseUnit::Radian,
+        BaseUnit::Second,
+        BaseUnit::Siemens,
+        BaseUnit::Sievert,
+        BaseUnit::Steradian,
+        BaseUnit::Tesla,
+        BaseUnit::Volt,
+        BaseUnit::Watt,
+        BaseUnit::Weber,
+    ];
+}
+
 impl From<BaseUnit> for SId {
     /// Convert a base unit into the identifier that names it.
     ///

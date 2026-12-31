@@ -42,6 +42,15 @@ pub enum BindingStatus {
     Either,
 }
 
+impl BindingStatus {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        BindingStatus::Bound,
+        BindingStatus::Unbound,
+        BindingStatus::Either,
+    ];
+}
+
 impl Display for BindingStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let value = match self {

@@ -36,6 +36,11 @@ pub enum RepresentationType {
     NumericValue,
 }
 
+impl RepresentationType {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[RepresentationType::Sum, RepresentationType::NumericValue];
+}
+
 impl Display for RepresentationType {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let value = match self {

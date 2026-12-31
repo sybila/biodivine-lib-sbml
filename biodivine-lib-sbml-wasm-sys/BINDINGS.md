@@ -34,8 +34,8 @@ and the members this generator cannot express yet are listed by
    returns the unparsed string, so the UI can show and repair broken values; a use after
    `free()` throws the sibling subclass `SbmlFreedError`.
 4. **Enumerations as strings**, exactly as the document spells them; the manifest lists
-   the allowed values of every enumeration, read from the library's own `Display`
-   implementations and `strum` attributes (task A2).
+   the allowed values of every enumeration, read from each enumeration's `ALL`
+   constant (task A2).
 5. **Value types.** `SId`, `MetaId` and `SboTerm` cross as strings and are validated on
    the way in; an invalid value throws, with a message that explains the syntax. Numbers
    cross as JS `number` (a numeric string is accepted too), booleans as `boolean`.
@@ -339,7 +339,7 @@ element is not a typed object (a render-package element, a `<listOf*>` container
 fabricated tag) — those stay with the generic `XmlElement` wrapper. The order is the
 library's own `SbmlObject::matches_element` applied most-specific-first (a subtype always
 precedes its supertypes; `xsi:type` discrimination falls out of the same order), derived
-from the crate's `impl XmlSubtype<Super> for Sub` and `#[sbml_object(..)]` declarations.
+from the public type registry (`xml::object_types`).
 Every generated class also carries its identity surface as static and instance methods:
 `elementName()`, `elementNamespace()`, `xsiType()`, `elementNames()`,
 `matchesElement(element)`, `isElement()`, `tryFromElement(element)`, and the subtype
@@ -361,7 +361,7 @@ with a reason, not a silent gap.
 ## Inventory
 
 The inventory is the public surface as rustdoc describes it, classified by the Python
-layer's rules: **8191 items**, of which **4040 are bound**.
+layer's rules: **8249 items**, of which **4072 are bound**.
 The generated layer covers the **108** wrapper types with **3176**
 member groups and **58** list classes; **291** bound members of
 wrapper classes are deferred with the reasons above. Members of the hand-written special

@@ -40,6 +40,15 @@ pub enum GroupKind {
     Collection,
 }
 
+impl GroupKind {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        GroupKind::Classification,
+        GroupKind::Partonomy,
+        GroupKind::Collection,
+    ];
+}
+
 impl Display for GroupKind {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let value = match self {

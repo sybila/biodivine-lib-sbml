@@ -132,6 +132,10 @@ const HAND_WRITTEN_CLASSES: &[(&str, &str)] = &[
         "the effect of a transition on its output species, as a value",
     ),
     (
+        "ObjectTypeInfo",
+        "one row of the public type registry: the declared identity of one wrapper type, as data",
+    ),
+    (
         "SbmlError",
         "the base class of the errors this crate raises",
     ),
@@ -298,6 +302,26 @@ const MODULE_NAMES: &[(&str, &str)] = &[
     (
         "set_xsi_type",
         "the write half of the `xsi:type` support: declares the instance namespace when necessary",
+    ),
+    (
+        "object_types",
+        "every wrapper type of the crate, as registry rows",
+    ),
+    (
+        "object_type",
+        "the registry row of one wrapper type, by name",
+    ),
+    (
+        "object_type_by_path",
+        "the registry row of one wrapper type, by crate-qualified path",
+    ),
+    (
+        "matching_types",
+        "every type that accepts one element, most specific first",
+    ),
+    (
+        "most_specific_type",
+        "the most specific type of one element",
     ),
 ];
 

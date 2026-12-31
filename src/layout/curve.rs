@@ -36,6 +36,11 @@ pub enum XsiType {
     LineSegment,
 }
 
+impl XsiType {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[XsiType::CubicBezier, XsiType::LineSegment];
+}
+
 impl Display for XsiType {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let xsi = match self {

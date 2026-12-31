@@ -214,6 +214,10 @@ that case is pinned by tests instead (`src/validation/unused_namespace.rs`).
   * `examples/probe_issues.rs` — prints every issue of one document or of a corpus directory, one
     `path|rule|severity|element|message` line per issue (`cargo run --release --example probe_issues
     -- <file.xml>`); the gate reports it as skipped because it needs an input.
+  * `examples/probe_object_metadata.rs` — prints the public type registry and the enumeration
+    spellings as data, one `type|...` / `enum|...` record per line, for the binding generators
+    (`cargo run --quiet --example probe_object_metadata`); the examples gate skips it by the
+    `probe_*` name, as with the other probes.
   * `python3 scripts/corpus.py census` — the mismatch census: documents and events by severity and
     direction, `--by-rule` for the per-rule detail, `--by-provenance` for the scope partition.
   * `python3 scripts/corpus.py diff OLD NEW` — attributes a moved snapshot line to a rule and a shape.

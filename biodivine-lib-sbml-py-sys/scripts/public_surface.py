@@ -469,26 +469,17 @@ def mark_foreign_reexports(src_root: str, items: list[Item]) -> None:
 
 
 def mark_wrapper_types(src_root: str, items: list[Item]) -> None:
-    """Record which structs are declared with `#[sbml_object(..)]` (the thin SBML wrappers).
+    """Record which structs are the thin SBML wrappers.
 
-    The declaration may span several lines and may be followed by further attributes (a
-    documentation figure, another derive), so the scan looks for the declaration and then for the
-    next `pub struct` after it, instead of assuming the two are adjacent.
+    The public type registry (`xml::object_types`) lists every wrapper type, and its
+    completeness is pinned against the `#[sbml_object(..)]` declarations by a Rust test, so
+    the wrapper set is read from the registry instead of scanning the sources for the
+    declaration. `Sbml` is the one registry row with a hand-written `SbmlObject`
+    implementation rather than a declaration, and it is classified by its own rule, so it
+    is excluded here. `src_root` is accepted for the callers that pass it and is not used.
     """
-    names: set[str] = set()
-    declaration = re.compile(r"#\[sbml_object\(")
-    struct_after = re.compile(r"pub struct ([A-Za-z_0-9]+)")
-    for directory, dirs, files in os.walk(src_root):
-        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
-        files.sort()  # and deterministic file order inside a directory, for the same reason
-        for name in files:
-            if not name.endswith(".rs"):
-                continue
-            text = read_text(os.path.join(directory, name))
-            for match in declaration.finditer(text):
-                found = struct_after.search(text, match.end())
-                if found is not None and found.start() - match.end() < 1200:
-                    names.add(found.group(1))
+    del src_root
+    names = set(read_object_metadata()["types"]) - {"Sbml"}
     for item in items:
         if item.kind == "struct" and item.path.rpartition("::")[2] in names:
             item.impl_trait = "@wrapper"
@@ -532,27 +523,109 @@ def returns(item: Item, *names: str) -> bool:
 
 SUBTYPE_SUPERS: dict[str, str] = {}
 
+#: The namespace URLs whose conventional prefix is empty, by URL.
+_NS_BY_EMPTY_PREFIX_URL = {
+    "http://www.sbml.org/sbml/level3/version2/core": "NS_SBML_CORE",
+    "http://www.w3.org/1998/Math/MathML": "NS_MATHML",
+}
+
+#: The package prefixes the crate models, by their `NS_*` constant.
+_NS_PREFIXES = {
+    "arrays",
+    "comp",
+    "distrib",
+    "dyn",
+    "fbc",
+    "groups",
+    "layout",
+    "multi",
+    "qual",
+    "req",
+}
+
+_OBJECT_METADATA: dict | None = None
+
+
+def read_object_metadata() -> dict:
+    """The public metadata of the object model, from `examples/probe_object_metadata`.
+
+    The probe prints the registry of `xml::object_types` and the `ALL` spellings of the
+    document enumerations, so the generators read type identities, subtype relations and
+    enum values as data instead of regex-scanning the crate's sources. The result is
+    cached for the process: `{"types": {name: record}, "enums": {name: [spellings]}}`,
+    where a type record carries the path, module, package, element names, the `NS_*`
+    constant of its namespace, the `xsi:type` (or `None`) and the supertype (or `None`).
+    """
+    global _OBJECT_METADATA
+    if _OBJECT_METADATA is not None:
+        return _OBJECT_METADATA
+    result = subprocess.run(
+        ["cargo", "run", "--quiet", "--example", "probe_object_metadata"],
+        cwd=CRATE_DIR,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            "cannot read the object-model metadata: `cargo run --example "
+            f"probe_object_metadata` failed:\n{result.stderr.strip()}"
+        )
+    types: dict[str, dict] = {}
+    enums: dict[str, list[str]] = {}
+    for line in result.stdout.splitlines():
+        fields = line.split("|")
+        if fields[0] == "type":
+            if len(fields) != 11:
+                raise SystemExit(f"malformed `type` record of the metadata probe: {line!r}")
+            _, name, path, module, package, names, prefix, url, xsi_type, supertype, _has = fields
+            if url in _NS_BY_EMPTY_PREFIX_URL:
+                namespace = _NS_BY_EMPTY_PREFIX_URL[url]
+            elif prefix in _NS_PREFIXES:
+                namespace = f"NS_{prefix.upper()}"
+            else:
+                raise SystemExit(
+                    f"the metadata probe names an unknown namespace for `{name}`: "
+                    f"prefix={prefix!r} url={url!r}"
+                )
+            types[name] = {
+                "path": path,
+                "module": module,
+                "package": package,
+                "name": names.split(",")[0],
+                "names": names.split(","),
+                "namespace": namespace,
+                "namespace_prefix": prefix,
+                "namespace_url": url,
+                "xsi_type": None if xsi_type == "-" else xsi_type,
+                "supertype": None if supertype == "-" else supertype,
+            }
+        elif fields[0] == "enum":
+            if len(fields) != 3:
+                raise SystemExit(f"malformed `enum` record of the metadata probe: {line!r}")
+            enums[fields[1].rpartition("::")[2]] = fields[2].split(",") if fields[2] else []
+        else:
+            raise SystemExit(f"unknown record of the metadata probe: {line!r}")
+    if not types:
+        raise SystemExit("the metadata probe printed no types")
+    _OBJECT_METADATA = {"types": types, "enums": enums}
+    return _OBJECT_METADATA
+
 
 def read_inheritance(src_root: str) -> dict[str, str]:
-    """The `Sub -> Super` map of the crate, from its own inheritance declarations.
+    """The `Sub -> Super` map of the crate, from the public type registry.
 
     Rustdoc lists the blanket `XmlSubtype` implementation on *every* wrapper type page, so the
-    documentation alone cannot tell a subtype from a supertype: the source can, and it is the same
-    fact the Rust compiler checks.
+    documentation alone cannot tell a subtype from a supertype. The registry states the
+    supertype of each type as data (its tests pin it against the `XmlSubtype` implementations),
+    so the map is read from there rather than from the source. `src_root` is accepted for
+    the callers that pass it and is not used.
     """
-    found: dict[str, str] = {}
-    pattern = re.compile(
-        r"impl(?:<[^>]*>)?\s*Xml(?:Named)?Subtype<([A-Za-z_0-9:]+)>\s*for\s+([A-Za-z_0-9]+)"
-    )
-    for directory, dirs, files in os.walk(src_root):
-        dirs.sort()  # deterministic walk order: os.walk order is file-system dependent
-        files.sort()  # and deterministic file order inside a directory, for the same reason
-        for name in files:
-            if not name.endswith(".rs"):
-                continue
-            for match in pattern.finditer(read_text(os.path.join(directory, name))):
-                found[match.group(2)] = match.group(1)
-    return found
+    del src_root
+    return {
+        name: record["supertype"]
+        for name, record in read_object_metadata()["types"].items()
+        if record["supertype"] is not None
+    }
 
 
 def owner_is(item: Item, *names: str) -> bool:
@@ -982,6 +1055,11 @@ RULES: list[Rule] = [
             "SbmlIssueSeverity",
             "RuleKind",
             "ValidationProfile",
+            "ObjectTypeInfo",
+            "GroupKind",
+            "BindingStatus",
+            "Relation",
+            "RepresentationType",
         ),
     ),
     Rule(
@@ -1005,6 +1083,18 @@ RULES: list[Rule] = [
         "A Rust trait is not a Python object: a Python class cannot implement it, and its methods "
         "are reached through the classes that implement it (see the rule that binds them).",
         lambda item: item.kind == "trait",
+    ),
+    Rule(
+        "object-metadata",
+        "the public type registry (`ObjectTypeInfo`)",
+        "bound",
+        "`ObjectTypeInfo`",
+        "One row of the object-model metadata table (`xml::object_types`), built from the "
+        "`SbmlObject` declaration of each wrapper type: the Python class is hand-written in "
+        "`src/extra.rs`, with the `object_types()` / `object_type()` / `matching_types()` / "
+        "`most_specific_type()` functions beside it, so a Python caller reads the same data "
+        "the binding generators read instead of recovering it from source.",
+        lambda item: item.kind == "struct" and item.path == "xml::ObjectTypeInfo",
     ),
     Rule(
         "view-struct",
@@ -1423,6 +1513,7 @@ MEMBER_OWNER_RULES = {
     "extension-error",
     "sbml-units",
     "error-enum",
+    "object-metadata",
 }
 
 #: The item kinds that are a member of a type rather than a type of their own.

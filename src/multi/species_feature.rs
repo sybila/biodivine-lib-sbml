@@ -38,6 +38,11 @@ pub enum Relation {
     Not,
 }
 
+impl Relation {
+    /// Every value of this enumeration, in declaration order.
+    pub const ALL: &'static [Self] = &[Relation::And, Relation::Or, Relation::Not];
+}
+
 impl Display for Relation {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let value = match self {
