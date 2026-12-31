@@ -60,16 +60,16 @@ Every corpus tool runs the **complete** validation profile
 the extension callback of `tests/extension_example.rs`, the `probe_issues` probe and the `rules_of`
 helpers of `test_support`. The user-facing `Sbml::validate` and `Sbml::validate_with` run the
 **recommended** profile, which leaves out the seven undeclared-unit ids of
-`RECOMMENDED_EXCLUDED_RULES` in `src/validation/profile.rs`; none of the seven is checked yet, so
-the corpus reports are identical under the two profiles today, and a rule that joins the table
-with one of those ids must be compared by a tool that asks for the complete profile. The seven are
-adjudicated `#` lines in the comparison file (20511, 20512, 20513, 20518, 20616, 20702, 21174):
-the specification states them unconditionally and a check that follows the text is
-straightforward, but the reference implementation suppresses them on core errors and duplicates
-them per submodel instantiation, so such a check cannot agree with the suite's expectations; the
-reason is recorded in the module documentation of `crate::validation` ("Recorded rules that are not
-emitted: the undeclared-unit family"), and whether to emit them anyway is tracked in
-[issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115).
+`RECOMMENDED_EXCLUDED_RULES` in `src/validation/profile.rs`. All seven are checked
+(`src/core/validation/undeclared_units.rs`) and reported by the **complete** profile that every
+corpus tool runs, but they are adjudicated `#` lines in the comparison file (20511, 20512, 20513,
+20518, 20616, 20702, 21174), so the corpus gate never compares them: the specification states
+them unconditionally and the check follows the text, but the reference implementation suppresses
+them on core errors and duplicates them per submodel instantiation, so their reports cannot
+agree with the suite's expectations; the reason is recorded in the module documentation of
+`crate::validation` ("Emitted, but not compared: the undeclared-unit family", decided in
+[issue #115](https://github.com/sybila/biodivine-lib-sbml/issues/115)), and the family is tested
+with unit tests on clean documents instead.
 
 Two more ids are adjudicated `#` lines because no check can be written for them: `10803` (a Notes
 object must not contain an XML DOCTYPE declaration) and `21005` (the same for a Constraint's

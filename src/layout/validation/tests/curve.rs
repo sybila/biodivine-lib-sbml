@@ -42,7 +42,7 @@ fn a_cubic_bezier_is_validated_once() {
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       level="3" version="1" layout:required="false">
   <model id="m">
-    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
     <layout:listOfLayouts>
       <layout:layout layout:id="l">
         <layout:dimensions layout:width="1" layout:height="1"/>
@@ -87,7 +87,7 @@ fn two_elements_with_one_metaid_are_still_reported() {
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       level="3" version="1" layout:required="false">
   <model id="m">
-    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
     <layout:listOfLayouts>
       <layout:layout layout:id="l">
         <layout:dimensions layout:width="1" layout:height="1"/>
@@ -138,7 +138,7 @@ fn a_bezier_with_a_missing_base_point_is_reported_once() {
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       level="3" version="1" layout:required="false">
   <model id="m">
-    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
     <layout:listOfLayouts>
       <layout:layout layout:id="l">
         <layout:dimensions layout:width="1" layout:height="1"/>
@@ -192,7 +192,7 @@ fn document_with_segments(segments: &str) -> String {
       xmlns:foo="https://example.org/foo"
       level="3" version="1" layout:required="false">
   <model id="m">
-    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfCompartments><compartment id="c" size="1" constant="true" units="dimensionless"/></listOfCompartments>
     <layout:listOfLayouts>
       <layout:layout layout:id="l">
         <layout:dimensions layout:width="1" layout:height="1"/>

@@ -2298,11 +2298,11 @@ mod tests {
             r#"<sbml xmlns="{core}" level="3" version="2"
                      xmlns:fbc="{version}" fbc:required="false">
                  <model id="m" {strict}>
-                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                    <listOfSpecies>
                      <species id="s" compartment="c" initialAmount="1" constant="false"
                               hasOnlySubstanceUnits="false" boundaryCondition="false"
-                              fbc:charge="{value}"/>
+                              substanceUnits="mole" fbc:charge="{value}"/>
                    </listOfSpecies>
                  </model>
                </sbml>"#,

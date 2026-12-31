@@ -704,10 +704,10 @@ mod tests {
     </listOfCompartments>
     <listOfSpecies>
       <species id="s" compartment="c" boundaryCondition="false" hasOnlySubstanceUnits="false"
-               constant="false" initialConcentration="0"/>
+               constant="false" initialConcentration="0" substanceUnits="mole"/>
     </listOfSpecies>
     <listOfParameters>
-      <parameter id="p" value="1" constant="true"/>
+      <parameter id="p" value="1" constant="true" units="dimensionless"/>
     </listOfParameters>
     {body}
   </model>

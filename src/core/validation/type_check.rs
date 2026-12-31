@@ -1118,7 +1118,9 @@ mod tests {
             );
         }
         // A valid document reports nothing at all.
-        let rules = rules_of(&document(r#"id="c" size="1" constant="false""#));
+        let rules = rules_of(&document(
+            r#"id="c" size="1" constant="false" units="dimensionless""#,
+        ));
         assert!(rules.is_empty(), "a valid compartment reports {rules:?}");
     }
 
@@ -1139,7 +1141,7 @@ mod tests {
 <sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
   <model>
     <listOfCompartments>
-      <compartment id="c" size="{value}" constant="true"/>
+      <compartment id="c" size="{value}" constant="true" units="dimensionless"/>
     </listOfCompartments>
   </model>
 </sbml>"#

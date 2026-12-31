@@ -490,7 +490,8 @@ def load_source_rules(crate: Path) -> set[str]:
     `src/constants/packages.rs`, whose withdrawal table names the rules a package version's
     appendix leaves out (`comp-10311`, `fbc-20202`, `fbc-20203`, `fbc-20302` occur nowhere else),
     and `src/validation/profile.rs`, whose recommended-profile constant names the seven
-    undeclared-unit ids a run leaves out (six of them rules no check emits yet). With the tables
+    undeclared-unit ids a run leaves out (all seven are checked, but they stay `#` lines in
+    `validated-rules.txt`, so the matrix records them as `disabled`). With the tables
     skipped, `partial` means "a check or a table a check consults names the id, but the rule is not
     declared in `validated-rules.txt`".
     """

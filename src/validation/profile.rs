@@ -118,9 +118,9 @@ mod tests {
         assert_eq!(changed.summary, rule.summary);
     }
 
-    /// A descriptor of the category under test: the constructors of this module build the
-    /// specification-rule categories the table does not hold yet (no consistency or modeling rule
-    /// is in it today), and the profile is tested over those as much as over the real ones.
+    /// A descriptor of the category under test: the constructors of this module build
+    /// specification-rule descriptors of any category, and the profile is tested over those
+    /// as much as over the real ones.
     fn descriptor_of(id: &'static str, kind: RuleKind, category: RuleCategory) -> RuleDescriptor {
         RuleDescriptor::new(id, kind, crate::SbmlIssueSeverity::Error, "A test rule.")
             .with_category(category)
@@ -141,9 +141,9 @@ mod tests {
                 if excluded { "out" } else { "in" }
             );
         }
-        // The seven are absent from the table today (the rule-coverage stages add them); a
-        // descriptor that carries one of their ids is out all the same, which is what the
-        // constant states for the day they land.
+        // The seven are in the table and checked (the undeclared-unit family of
+        // `crate::core::validation::undeclared_units`); a descriptor that carries one of their
+        // ids is out all the same, which is what the constant states.
         for id in RECOMMENDED_EXCLUDED_RULES {
             let rule = descriptor_of(id, RuleKind::SpecRule, RuleCategory::Modeling);
             assert!(
@@ -754,9 +754,9 @@ mod tests {
 /// `105xx` rules) stays in `recommended()` as well, because it signals a likely error rather than
 /// a missing declaration.
 ///
-/// Most of the seven are not implemented yet (they land with the rule-coverage stages); an id
-/// this crate does not check simply never occurs in a report, and the list states the intent for
-/// all of them in one place.
+/// All seven are implemented and in the rule table (the undeclared-unit family of
+/// `crate::core::validation::undeclared_units`); only this profile leaves them out, and the
+/// list states that intent for all of them in one place.
 pub(crate) const RECOMMENDED_EXCLUDED_RULES: &[&str] = &[
     "20511", // Compartment units undeclared, spatialDimensions 1 (length)
     "20512", // Compartment units undeclared, spatialDimensions 2 (area)

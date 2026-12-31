@@ -113,7 +113,7 @@ mod tests {
             r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version{version}/core" level="3" version="{version}"
                      xmlns:qual="http://www.sbml.org/sbml/level3/version1/qual/version1" qual:required="true">
                  <model id="m">
-                   <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+                   <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                    <qual:listOfQualitativeSpecies>
                      <qual:qualitativeSpecies {attributes} qual:compartment="c" qual:constant="false"/>
                    </qual:listOfQualitativeSpecies>

@@ -24,7 +24,7 @@ fn document(version: &str, root_required: &str, inject: Inject) -> String {
         r#"<sbml xmlns="{core}" level="3" version="2"
                  xmlns:fbc="{version}" fbc:required="{root_required}">
              <model id="m" fbc:strict="false">
-               <listOfCompartments><compartment id="c" constant="true"/></listOfCompartments>
+               <listOfCompartments><compartment id="c" constant="true" units="dimensionless"/></listOfCompartments>
                <fbc:listOfGeneProducts>
                  <fbc:geneProduct fbc:id="g" fbc:label="b"/>
                </fbc:listOfGeneProducts>
