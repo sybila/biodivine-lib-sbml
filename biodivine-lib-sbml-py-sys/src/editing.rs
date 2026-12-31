@@ -265,6 +265,8 @@ fn suggest_free_sid(element: &PyElement, base: &str) -> PyResult<String> {
 #[pyfunction]
 fn suggest_free_unit_sid(element: &PyElement, base: &str) -> PyResult<String> {
     Ok(references::suggest_free_unit_sid(&model_scope(element)?, base).to_string())
+}
+
 /// One qualifier statement: `(namespace URL, qualifier, resources)`.
 type QualifierStatement = (String, String, Vec<String>);
 

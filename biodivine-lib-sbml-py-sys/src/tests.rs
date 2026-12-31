@@ -2233,7 +2233,6 @@ fn the_identifier_predicates_and_free_checks_run_through_the_bindings() {
     });
 }
 
-
 /// The MIRIAM / RDF qualifier statements of an element: add, read and remove through the
 /// hand-written editing bridge, on the element of the document's model.
 #[test]
